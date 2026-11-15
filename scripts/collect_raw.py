@@ -4,7 +4,7 @@ import gzip
 import json
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -54,7 +54,7 @@ def fetch(client: httpx.Client, url: str, params: dict | None = None) -> list[di
     """One envelope per page. A failed request is evidence too, so it is recorded, not raised"""
     envelopes, page = [], 0
     while True:
-        fetched_at = datetime.now(timezone.utc).isoformat()
+        fetched_at = datetime.now(UTC).isoformat()
         try:
             r = client.get(
                 url, params={**(params or {}), "page": page, "size": PAGE_SIZE}
@@ -86,7 +86,7 @@ def fetch(client: httpx.Client, url: str, params: dict | None = None) -> list[di
 
 
 def write(kind: str, envelopes: list[dict]) -> Path:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     path = OUT / kind / f"fetch_date={now:%Y-%m-%d}" / f"{now:%H%M%S}.ndjson.gz"
     path.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(path, "wt", encoding="utf-8") as f:
@@ -109,9 +109,7 @@ def main() -> None:
             current += fetch(client, f"{BASE}/data/getData/{sensor_id}")
         files = [write("current", current)]
 
-        meta_dir = (
-            OUT / "metadata" / f"fetch_date={datetime.now(timezone.utc):%Y-%m-%d}"
-        )
+        meta_dir = OUT / "metadata" / f"fetch_date={datetime.now(UTC):%Y-%m-%d}"
         if not meta_dir.exists():  # metadata one a day: about 11 slow calls, 6 mins
             meta = fetch(client, f"{BASE}/station/findAll")
             time.sleep(SLOW_GAP_S)
@@ -127,7 +125,7 @@ def main() -> None:
 
     log = {
         "run_id": run_id,
-        "finished_at": datetime.now(timezone.utc).isoformat(),
+        "finished_at": datetime.now(UTC).isoformat(),
         "seconds": round(time.monotonic() - started, 1),
         "current_envelopes": len(current),
         "non_200": sum(e["status"] != 200 for e in current),

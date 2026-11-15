@@ -1,4 +1,4 @@
-"""Summarise saved probe runs into the facts design.md sections 4 and 5 need.
+"""Summarize saved probe runs into the facts design.md sections 4 and 5 need.
 
 Reads the envelopes written by scripts/probe.py; never calls the API.
 

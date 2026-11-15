@@ -9,7 +9,7 @@ Usage:
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -33,7 +33,7 @@ class Gios:
             ),  # retries connect errors, incl. DNS failures
         )
         self._last_slow = 0.0
-        self.run_dir = OUT / datetime.now(timezone.utc).strftime("%Y-%m-%dT%H%M%SZ")
+        self.run_dir = OUT / datetime.now(UTC).strftime("%Y-%m-%dT%H%M%SZ")
         self.run_dir.mkdir(parents=True, exist_ok=True)
 
     def get(self, name: str, path: str, *, slow: bool, **params) -> httpx.Response:
@@ -47,7 +47,7 @@ class Gios:
         envelope = {
             "name": name,
             "url": str(r.request.url),
-            "fetched_at": datetime.now(timezone.utc).isoformat(),
+            "fetched_at": datetime.now(UTC).isoformat(),
             "status": r.status_code,
             "elapsed_s": round(time.monotonic() - started, 3),
             "headers": dict(r.headers),
@@ -150,7 +150,7 @@ def part2(g: Gios, sensor_id: int, station_codes: str) -> None:
     g._last_slow = 0
     for i in range(3):
         g.get(
-            f"ratelimit_{i+1}",
+            f"ratelimit_{i + 1}",
             f"/archivalData/getDataBySensor/{sensor_id}",
             slow=False,
             dayNumber=i + 1,
