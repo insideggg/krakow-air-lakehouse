@@ -1,0 +1,70 @@
+{
+ "@context": {
+  "Lista archiwalnych wyników pomiarów": {
+   "@id": "https://api.gios.gov.pl/pjp-api/v1/rest/archivalData/getDataBySensor"
+  },
+  "links": "http://schema.org/relatedLink",
+  "totalPages": "https://schema.org/numberOfPages"
+ },
+ "Lista archiwalnych wyników pomiarów": [
+  {
+   "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+   "Kod stanowiska": "MpKrakAlKras-PM10-1g",
+   "Data": "2026-11-12 18:00:00",
+   "Wartość": 73.9
+  },
+  {
+   "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+   "Kod stanowiska": "MpKrakAlKras-PM10-1g",
+   "Data": "2026-11-12 19:00:00",
+   "Wartość": 59.2
+  },
+  {
+   "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+   "Kod stanowiska": "MpKrakAlKras-PM10-1g",
+   "Data": "2026-11-12 20:00:00",
+   "Wartość": 53.1
+  },
+  {
+   "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+   "Kod stanowiska": "MpKrakAlKras-PM10-1g",
+   "Data": "2026-11-12 21:00:00",
+   "Wartość": 54.4
+  },
+  {
+   "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+   "Kod stanowiska": "MpKrakAlKras-PM10-1g",
+   "Data": "2026-11-12 22:00:00",
+   "Wartość": 48.5
+  }
+ ],
+ "meta": {
+  "dc:description": "Usługa sieciowa udostępniająca bieżące lub archiwalne wyniki pomiarów ze stanowisk automatycznych i manualnych na podstawie podanego identyfikatora stanowiska pomiarowego dla dowolnego wybranego okresu czasu nie dłuższego niż 366 dni. Wyniki pomiarów  jednogodzinnych udostępniane są w czasie CET (UTC+1)",
+  "dc:language": "pol (ISO 639-2 / ISO 639-3)",
+  "schema:contentType": "application/ld+json",
+  "schema:provider": {
+   "@context": "https://schema.org",
+   "@type": "Organization",
+   "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Warszawa",
+    "postalCode": "02-362",
+    "streetAddress": "Bitwy Warszawskiej 1920 3"
+   },
+   "email": "api@gios.gov.pl",
+   "name": "Główny Inspektorat Ochrony Środowiska"
+  },
+  "dc:title": "Dane pomiarowe z wybranego stanowiska (max 1 rok)",
+  "schema:datePublished": "03.11.2022",
+  "schema:keywords": "dane pomiarowe, wyniki pomiarów, powietrze, jakość powietrza, zanieczyszczenie powietrza, stacje pomiarowe, stanowiska pomiarowe, monitoring powietrza, Państwowy Monitoring Środowiska, środowisko, stan środowiska",
+  "schema:isPartOf": "Państwowy Monitoring Środowiska, Jakość powietrza"
+ },
+ "links": {
+  "next": "https://api.gios.gov.pl/pjp-api/v1/rest/archivalData/getDataBySensor/2750?dayNumber=3&size=500&page=1&size=500",
+  "last": "https://api.gios.gov.pl/pjp-api/v1/rest/archivalData/getDataBySensor/2750?dayNumber=3&size=500&page=0&size=500",
+  "prev": "https://api.gios.gov.pl/pjp-api/v1/rest/archivalData/getDataBySensor/2750?dayNumber=3&size=500&page=0&size=500",
+  "self": "https://api.gios.gov.pl/pjp-api/v1/rest/archivalData/getDataBySensor/2750?dayNumber=3&size=500&page=0&size=500",
+  "first": "https://api.gios.gov.pl/pjp-api/v1/rest/archivalData/getDataBySensor/2750?dayNumber=3&size=500&page=0&size=500"
+ },
+ "totalPages": 1
+}

@@ -28,9 +28,7 @@ class Gios:
         self.http = httpx.Client(
             timeout=60,
             headers={"User-Agent": "air-ledger-probe/0.1"},
-            transport=httpx.HTTPTransport(
-                retries=3
-            ),  # retries connect errors, incl. DNS failures
+            transport=httpx.HTTPTransport(retries=3),  # retries connect errors, incl. DNS failures
         )
         self._last_slow = 0.0
         self.run_dir = OUT / datetime.now(UTC).strftime("%Y-%m-%dT%H%M%SZ")
@@ -43,28 +41,39 @@ class Gios:
                 time.sleep(wait)
             self._last_slow = time.monotonic()
         started = time.monotonic()
-        r = self.http.get(BASE + path, params=params)
         envelope = {
             "name": name,
-            "url": str(r.request.url),
+            "url": str(httpx.URL(BASE + path, params=params)),
             "fetched_at": datetime.now(UTC).isoformat(),
-            "status": r.status_code,
-            "elapsed_s": round(time.monotonic() - started, 3),
-            "headers": dict(r.headers),
-            "body": r.text,  # raw text: never re-serialize what is not written by me
         }
+        try:
+            r = self.http.get(BASE + path, params=params, timeout=180)
+        except httpx.RequestError as exc:  # timeout, DNS, reset: record it, don't crash
+            r = None
+            envelope |= {
+                "status": None,
+                "error": repr(exc),
+                "headers": {},
+                "body": None,
+            }
+        else:
+            envelope |= {
+                "status": r.status_code,
+                "headers": dict(r.headers),
+                "body": r.text,
+            }
+        envelope["elapsed_s"] = round(time.monotonic() - started, 3)
         out = self.run_dir / f"{name}.json"
-        out.write_text(
-            json.dumps(envelope, ensure_ascii=False, indent=1), encoding="utf-8"
-        )
-        print(
-            f"{envelope['fetched_at'][11:19]}     {r.status_code}     {len(r.content):>8} B   {name}"
-        )
+        out.write_text(json.dumps(envelope, ensure_ascii=False, indent=1), encoding="utf-8")
+        size = f"{len(r.content):>8} B" if r is not None else f"FAILED {envelope['error'][:40]}"
+        print(f"{envelope['fetched_at'][11:19]}     {envelope['status']}     {size}   {name}")
         return r
 
 
 def rows(r: httpx.Response) -> list[dict]:
     """The record list is the only list-valued top-level key. Its name differs per endpoint"""
+    if r is None:
+        return []
     body = r.json()
     lists = [v for v in body.values() if isinstance(v, list)]
     return lists[0] if lists else []
@@ -77,9 +86,7 @@ def part1(g: Gios) -> None:
     sensors = []
     for s in mine:
         sid = s["Identyfikator stacji"]
-        sensors += rows(
-            g.get(f"sensors_{sid}", f"/station/sensors/{sid}", slow=True, size=500)
-        )
+        sensors += rows(g.get(f"sensors_{sid}", f"/station/sensors/{sid}", slow=True, size=500))
     print(f"Q1 sensors={len(sensors)}")
     # Q2/Q3: which sensors actually return hourly data, and how many pages
     hourly = []
@@ -92,9 +99,7 @@ def part1(g: Gios) -> None:
         )
         if ok:
             hourly.append(sid)
-    g.get(
-        "current_default_size", f"/data/getData/{hourly[0]}", slow=False
-    )  # Q3: default page size
+    g.get("current_default_size", f"/data/getData/{hourly[0]}", slow=False)  # Q3: default page size
     print(f"STATION_IDS = {[s['Identyfikator stacji'] for s in mine]}")
     print(f"SENSOR_IDS = {hourly}")
     print(f"STATION_CODES = {','.join(s['Kod stacji'] for s in mine)}")

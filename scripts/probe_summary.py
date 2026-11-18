@@ -45,9 +45,7 @@ def records(env: dict | None) -> list[dict]:
 
 def top_level_duplicates(env: dict) -> list[str]:
     """A normal parse keeps only the last of repeated keys; keep the pairs to see the repeats."""
-    keys = [
-        k for k, _ in json.loads(env["body"], object_pairs_hook=lambda pairs: pairs)
-    ]
+    keys = [k for k, _ in json.loads(env["body"], object_pairs_hook=lambda pairs: pairs)]
     return [k for k, n in Counter(keys).items() if n > 1]
 
 
@@ -60,9 +58,7 @@ def section4(e: dict[str, dict]) -> int:
     stations = records(e.get("stations_findAll"))
     krakow = [s for s in stations if s.get("Nazwa miasta") == "Kraków"]
     listed = [s for k, v in e.items() if k.startswith("sensors_") for s in records(v)]
-    current = {
-        k[8:]: v for k, v in e.items() if k.startswith("current_") and k[8:].isdigit()
-    }
+    current = {k[8:]: v for k, v in e.items() if k.startswith("current_") and k[8:].isdigit()}
     hourly = {sid: v for sid, v in current.items() if v["status"] == 200 and records(v)}
     manual = {sid: v for sid, v in current.items() if v["status"] != 200}
     codes = Counter(body(v).get("error_code") for v in manual.values())
@@ -85,9 +81,7 @@ def section4(e: dict[str, dict]) -> int:
         f"- Window: {sizes} rows per sensor; oldest {recs[-1]['Data']}, newest {recs[0]['Data']}, "
         f"fetched {local(any_env['fetched_at'])} Warsaw time"
     )
-    print(
-        f"- Sort: {'descending' if recs[0]['Data'] > recs[-1]['Data'] else 'ascending'} by Data"
-    )
+    print(f"- Sort: {'descending' if recs[0]['Data'] > recs[-1]['Data'] else 'ascending'} by Data")
     print(f"- Row keys: {sorted(Counter(tuple(sorted(r)) for r in rows))}")
     print(
         f"- Timestamps matching YYYY-MM-DD HH:MM:SS: {sum(bool(TS_FORMAT.match(r['Data'])) for r in rows)}"
@@ -161,19 +155,12 @@ def section5(e: dict[str, dict], s: int) -> None:
     hourly = [
         v
         for k, v in e.items()
-        if k.startswith("current_")
-        and k[8:].isdigit()
-        and v["status"] == 200
-        and records(v)
+        if k.startswith("current_") and k[8:].isdigit() and v["status"] == 200 and records(v)
     ]
-    run_ndjson = "".join(
-        json.dumps(v, ensure_ascii=False) + "\n" for v in hourly
-    ).encode()
+    run_ndjson = "".join(json.dumps(v, ensure_ascii=False) + "\n" for v in hourly).encode()
     run_gz = len(gzip.compress(run_ndjson))
     print(f"- S = {s} hourly sensors")
-    print(
-        f"- Distinct readings: {s} x 24 = {s * 24:,} a day; x 365 = {s * 24 * 365:,} a year"
-    )
+    print(f"- Distinct readings: {s} x 24 = {s * 24:,} a day; x 365 = {s * 24 * 365:,} a year")
     print(
         f"- Landed rows: {s} x 24 x ~60 snapshots = {s * 24 * 60:,} a day; "
         f"{s * 24 * 60 * 365 / 1e6:.1f} M a year (each hour stays visible 48-72 h)"

@@ -1,0 +1,73 @@
+# Data contract: GIOŚ archival data per sensor.
+# Differs from gios_current_v1 in clock, rate limit, history and sort order: exactly what decision D2 depends on.
+# Values marked "ref" come from the 13 Nov 2026 reference probe: confirm or replace with your probe.
+
+contract: gios_archival
+version: 1
+owner: vitalii
+status: draft
+
+source:
+  provider: "GIOŚ, portal Jakość Powietrza"
+  endpoint: /pjp-api/v1/rest/archivalData/getDataBySensor/{sensorId}
+  rate_limit_per_minute: 2                       # enforced by our limiter regardless of what the server does
+  rate_limit_observed: "not enforced: 3 calls in 2 s all HTTP 200, no Retry-After (probe Q9); we keep 2/min ourselves"
+  auth: none
+  history: "any range up to 366 days per request (dateFrom/dateTo or dayNumber)"
+  recency: "live to the latest published hour; dayNumber=N = rolling N x 24 h (probe Q7)"
+  paging: {param_page: page, param_size: size, size_default: 20, size_max: 500, total_key: totalPages}
+  sort: "Data ascending"                         # ref: opposite of the current endpoint, despite the docs
+  request_date_format: "%Y-%m-%d %H:%M"
+  attribution: "Source: Główny Inspektorat Ochrony Środowiska (GIOŚ), Państwowy Monitoring Środowiska. Real-time data are unverified and may change."
+  units: "µg/m³ for every pollutant, CO included"
+
+semantics:
+  timezone: "Etc/GMT-1"                          # fixed UTC+01:00 all year, no DST (POSIX sign is inverted)
+  timestamp_format: "%Y-%m-%d %H:%M:%S"
+  hour_label: "end of the averaging hour, same as current; clock is fixed UTC+01:00 (probe Q4, Q5)"
+  verified: false
+  dst_behaviour: "unambiguous: 25 Oct 2026 01:00-03:00 appear once each (ref)"
+
+envelope:
+  required_status: 200
+  record_path: "Lista archiwalnych wyników pomiarów"
+  record_path_must_be_list: true
+
+fields:
+  - source_name: "Nazwa stacji"
+    name: station_name
+    type: string
+    required: true
+  - source_name: "Kod stanowiska"
+    name: sensor_code
+    type: string
+    required: true
+  - source_name: "Data"
+    name: measured_at_fixed_cet
+    type: string
+    format: "%Y-%m-%d %H:%M:%S"
+    required: true
+  - source_name: "Wartość"
+    name: value
+    type: float
+    required: true
+    nullable: true
+
+expectations:
+  rows_per_sensor_day: 24
+  unique_key: [sensor_code, measured_at_fixed_cet]
+  pages_per_sensor_year: 18  # measured totalPages at size=500 (probe Q8)
+  value_min: 0
+  value_max_by_pollutant: "same as gios_current_v1"
+  reconciliation: "for hours present in both, value equals the newest current-endpoint value (ref: 68/68 equal)"
+
+on_violation:
+  http_429: backoff_and_resume_from_checkpoint
+  http_status_not_200: retry_then_fail_request
+  record_path_null_or_missing: fail_request
+  missing_required_field: fail_run
+  type_change: fail_run
+  unknown_field: warn_and_keep
+  value_out_of_range: quarantine_row
+  value_null: keep_and_flag
+  reconciliation_mismatch: warn_and_log          # a real correction or a clock bug: both worth seeing

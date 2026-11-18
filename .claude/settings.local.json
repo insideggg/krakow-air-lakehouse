@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(foreach \\($srv in @\\($null,'8.8.8.8','1.1.1.1'\\)\\) { $ok=0; $fail=0; 1..8 | ForEach-Object { try { if \\($srv\\) { $r = Resolve-DnsName api.gios.gov.pl -Type A -Server $srv -DnsOnly -NoHostsFile -QuickTimeout -ErrorAction Stop } else { Clear-DnsClientCache; $r = Resolve-DnsName api.gios.gov.pl -Type A -DnsOnly -ErrorAction Stop }; if \\($r | Where-Object Type -eq 'A'\\) { $ok++ } else { $fail++ } } catch { $fail++ } }; \"server=$\\(if\\($srv\\){$srv}else{'default'}\\) ok=$ok fail=$fail\" }; \\(Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object ServerAddresses\\).ServerAddresses | Select-Object -Unique; Resolve-DnsName gios.gov.pl -Type NS -Server 8.8.8.8 -ErrorAction SilentlyContinue | Select-Object NameHost)"
+    ]
+  }
+}
