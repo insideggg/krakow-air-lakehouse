@@ -56,9 +56,7 @@ def fetch(client: httpx.Client, url: str, params: dict | None = None) -> list[di
     while True:
         fetched_at = datetime.now(UTC).isoformat()
         try:
-            r = client.get(
-                url, params={**(params or {}), "page": page, "size": PAGE_SIZE}
-            )
+            r = client.get(url, params={**(params or {}), "page": page, "size": PAGE_SIZE})
         except httpx.HTTPError as exc:
             envelopes.append(
                 {
@@ -131,9 +129,7 @@ def main() -> None:
         "non_200": sum(e["status"] != 200 for e in current),
         "files": [str(p.relative_to(OUT)) for p in files],
     }
-    with (OUT / "_runs.ndjson").open(
-        "a", encoding="utf-8"
-    ) as f:  # one JSON line per run
+    with (OUT / "_runs.ndjson").open("a", encoding="utf-8") as f:  # one JSON line per run
         f.write(json.dumps(log) + "\n")
     print(json.dumps(log))
 

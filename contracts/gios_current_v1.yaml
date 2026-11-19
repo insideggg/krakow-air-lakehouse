@@ -1,0 +1,77 @@
+# Data contract: GIOŚ current hourly data (what we expect at the ingestion boundary).
+# One-sided: GIOŚ does not know about it. It cannot stop a change, only detect it early.
+# Values marked "ref" come from the 13 Nov 2026 reference probe: confirm or replace with your probe.
+# Exit rule: no TODO left. In Phase 1 a pydantic model enforces this file, and a test checks both list the same fields.
+
+contract: gios_current
+version: 1
+owner: vitalii
+status: draft  # -> active when merged
+
+source:
+  provider: "GIOŚ, portal Jakość Powietrza"
+  endpoint: /pjp-api/v1/rest/data/getData/{sensorId}
+  rate_limit_per_minute: 1500
+  auth: none
+  history: "local 00:00 two days back to the last published hour (48-72 rows)"  # ref; Q3
+  paging: {param_page: page, param_size: size, size_default: 20, size_max: 500, total_key: totalPages}
+  sort: "Data descending"
+  attribution: "Source: Główny Inspektorat Ochrony Środowiska (GIOŚ), Państwowy Monitoring Środowiska. Real-time data are unverified and may change."
+  units: "µg/m³ for every pollutant, CO included"
+
+semantics:
+  timezone: Europe/Warsaw            # local time, follows DST; archival contract: fixed UTC+01:00
+  timestamp_format: "%Y-%m-%d %H:%M:%S"
+  hour_label: "end of the averaging hour: '17:00' = 16:00-17:00 local (probe Q5)"
+  verified: false                    # values may change after publication
+  null_meaning: "hour published but value not yet available, or instrument outage; may fill later"
+  sensor_scope: "automatic 1-hour sensors only (code ends with -1g)"
+
+envelope:                            # checked before any row is parsed
+  required_status: 200
+  record_path: "Lista danych pomiarowych"
+  record_path_must_be_list: true     # 200 with null list = unknown/retired sensor (ref)
+  known_duplicate_keys: ["@context"] # raw body repeats @context; bronze keeps the raw text
+
+fields:
+  - source_name: "Kod stanowiska"
+    name: sensor_code
+    type: string
+    required: true
+    pattern: '^[A-Za-z0-9]+-[A-Za-z0-9().,_+]+-1g$'
+  - source_name: "Data"
+    name: measured_at_local
+    type: string
+    format: "%Y-%m-%d %H:%M:%S"
+    required: true
+  - source_name: "Wartość"
+    name: value
+    type: float
+    required: true                   # key always present
+    nullable: true                   # missing readings are expected
+
+expectations:
+  rows_per_response: {min: 1, max: 72}
+  unique_key: [sensor_code, measured_at_local]
+  publication_lag_minutes_p95: 95  # 25/29 sensors <= 12 min; 4 PM10 sensors 35-95 min (probe Q6, 3 runs; re-measure in Phase 2)
+  value_min: 0
+  value_max_by_pollutant:            # quarantine ceilings for one hour, µg/m³. Judgement, not law: revisit with data
+    PM10: 1500
+    PM2.5: 1000
+    NO: 2000
+    NO2: 1000
+    NOx: 3000
+    O3: 600
+    SO2: 2000
+    CO: 50000
+    C6H6: 200
+
+on_violation:
+  http_status_not_200: retry_then_fail_sensor   # 400 API-ERR-100003 = manual sensor: config error, fail loudly
+  record_path_null_or_missing: fail_sensor      # silent 200 with no data must not load as "zero rows"
+  missing_required_field: fail_run
+  type_change: fail_run
+  unknown_field: warn_and_keep                  # bronze has the raw body; adopt later by replay
+  duplicate_key_in_response: fail_run
+  value_out_of_range: quarantine_row
+  value_null: keep_and_flag

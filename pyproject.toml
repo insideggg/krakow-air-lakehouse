@@ -1,7 +1,7 @@
 [project]
 name = "airledger"
 version = "0.1.0"
-description = "Add your description here"
+description = "Krakow air-quality lakehouse build on the GIOS API"
 readme = "README.md"
 authors = [
     { name = "insideggg", email = "havrvit@gmail.com" }
@@ -9,18 +9,57 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.28.1",
+    "pydantic>=2.14",
+    "pydantic-settings>=2.14",
+    "duckdb>=1.6",
+    "structlog>=26.1.0",
 ]
 
-[project.scripts]
-airledger = "airledger:main"
+[project.optional-dependencies]
+gcp = ["google-cloud-storage>=3.17", "google-cloud-bigquery>=3.47"]
+transform = ["dbt-core>=1.12", "dbt-duckdb>=1.11", "dbt-bigquery>=1.12"]
+app = ["streamlit>=1.67", "pandas>=3.1"]
 
-[build-system]
-requires = ["uv_build>=0.13.8,<0.14.0"]
-build-backend = "uv_build"
+[project.scripts]
+airledger = "airledger.cli:main"
 
 [dependency-groups]
 dev = [
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "ruff>=0.17.5",
+    "mypy>=2.4",
 ]
+
+# uv_build vs hatchling
+# uv_build -> faster and tightly integrated with uv, build on Rust
+# hatchling -> slower, written in Python, supports advanced plugins (like hatch-vcs for automatic Git-tag versioning), uv_build does not.
+# requires = ["uv_build>=0.13.8,<0.14.0"]
+# build-backend = "uv_build"
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/airledger"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests", "app"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "DTZ", "RUF"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["google.*", "duckdb.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["dbt: runs a real dbt build on DuckDB (slower)"]

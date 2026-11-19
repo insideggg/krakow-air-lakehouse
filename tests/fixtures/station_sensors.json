@@ -1,0 +1,83 @@
+{
+ "@context": {
+  "Lista stanowisk pomiarowych dla podanej stacji": {
+   "@id": "https://api.gios.gov.pl/pjp-api/v1/rest/station/sensors"
+  },
+  "links": "https://schema.org/relatedLink",
+  "totalPages": "https://schema.org/numberOfPages"
+ },
+ "Lista stanowisk pomiarowych dla podanej stacji": [
+  {
+   "Identyfikator stanowiska": 2745,
+   "Identyfikator stacji": 400,
+   "Wskaźnik": "tlenek węgla",
+   "Wskaźnik - wzór": "CO",
+   "Wskaźnik - kod": "CO",
+   "Id wskaźnika": 8
+  },
+  {
+   "Identyfikator stanowiska": 2746,
+   "Identyfikator stacji": 400,
+   "Wskaźnik": "tlenek azotu",
+   "Wskaźnik - wzór": "NO",
+   "Wskaźnik - kod": "NO",
+   "Id wskaźnika": 16
+  },
+  {
+   "Identyfikator stanowiska": 2747,
+   "Identyfikator stacji": 400,
+   "Wskaźnik": "dwutlenek azotu",
+   "Wskaźnik - wzór": "NO2",
+   "Wskaźnik - kod": "NO2",
+   "Id wskaźnika": 6
+  },
+  {
+   "Identyfikator stanowiska": 2748,
+   "Identyfikator stacji": 400,
+   "Wskaźnik": "tlenki azotu",
+   "Wskaźnik - wzór": "NOx",
+   "Wskaźnik - kod": "NOx",
+   "Id wskaźnika": 7
+  },
+  {
+   "Identyfikator stanowiska": 2750,
+   "Identyfikator stacji": 400,
+   "Wskaźnik": "pył zawieszony PM10",
+   "Wskaźnik - wzór": "PM10",
+   "Wskaźnik - kod": "PM10",
+   "Id wskaźnika": 3
+  }
+ ],
+ "meta": {
+  "dc:description": "Usługa sieciowa udostępniająca listę funkcjonujących stanowisk pomiarowych",
+  "sy:updateFrequency": "1",
+  "dc:language": "pol (ISO 639-2 / ISO 639-3)",
+  "schema:contentType": "application/ld+json",
+  "schema:provider": {
+   "@context": "https://schema.org",
+   "@type": "Organization",
+   "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Warszawa",
+    "postalCode": "02-362",
+    "streetAddress": "Bitwy Warszawskiej 1920 3"
+   },
+   "email": "api@gios.gov.pl",
+   "name": "Główny Inspektorat Ochrony Środowiska"
+  },
+  "schema:dateModified": "03.11.2022",
+  "dc:title": "Lista stanowisk pomiarowych na stacji",
+  "schema:datePublished": "10.04.2017",
+  "schema:keywords": "powietrze, jakość powietrza, zanieczyszczenie powietrza, stacje pomiarowe, stanowiska pomiarowe, monitoring powietrza, Państwowy Monitoring Środowiska, środowisko, stan środowiska",
+  "sy:updatePeriod": "year",
+  "schema:isPartOf": "Państwowy Monitoring Środowiska, Jakość powietrza"
+ },
+ "links": {
+  "next": "https://api.gios.gov.pl/pjp-api/v1/rest/station/sensors/400?size=500&page=1&size=500",
+  "last": "https://api.gios.gov.pl/pjp-api/v1/rest/station/sensors/400?size=500&page=0&size=500",
+  "prev": "https://api.gios.gov.pl/pjp-api/v1/rest/station/sensors/400?size=500&page=0&size=500",
+  "self": "https://api.gios.gov.pl/pjp-api/v1/rest/station/sensors/400?size=500&page=0&size=500",
+  "first": "https://api.gios.gov.pl/pjp-api/v1/rest/station/sensors/400?size=500&page=0&size=500"
+ },
+ "totalPages": 1
+}

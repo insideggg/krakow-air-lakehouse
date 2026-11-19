@@ -1,0 +1,117 @@
+{
+ "@context": {
+  "Lista metadanych stanowisk pomiarowych": {
+   "@id": "https://api.gios.gov.pl/pjp-api/v1/rest/metadata/sensors"
+  },
+  "links": "https://schema.org/relatedLink",
+  "totalPages": "https://schema.org/numberOfPages"
+ },
+ "Lista metadanych stanowisk pomiarowych": [
+  {
+   "Nr": 2296,
+   "Kod stanowiska": "MpKrakAlKras-BaP(PM10)-24g",
+   "Kod stacji": "MpKrakAlKras",
+   "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+   "Stary Kod stacji": null,
+   "Wskaźnik - kod": "BaP(PM10)",
+   "Wskaźnik": "benzo(a)piren w PM10",
+   "Czas uśredniania": "24-godzinny",
+   "Typ pomiaru": "manualny",
+   "Data uruchomienia": "01/01/2019",
+   "Data zamknięcia": "01/01/2023",
+   "Województwo": "MAŁOPOLSKIE",
+   "Nazwa strefy": "aglomeracja krakowska"
+  },
+  {
+   "Nr": 2297,
+   "Kod stanowiska": "MpKrakAlKras-C6H6-1g",
+   "Kod stacji": "MpKrakAlKras",
+   "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+   "Stary Kod stacji": null,
+   "Wskaźnik - kod": "C6H6",
+   "Wskaźnik": "benzen",
+   "Czas uśredniania": "1-godzinny",
+   "Typ pomiaru": "automatyczny",
+   "Data uruchomienia": "01/01/2016",
+   "Data zamknięcia": null,
+   "Województwo": "MAŁOPOLSKIE",
+   "Nazwa strefy": "aglomeracja krakowska"
+  },
+  {
+   "Nr": 2298,
+   "Kod stanowiska": "MpKrakAlKras-C6H6-24g",
+   "Kod stacji": "MpKrakAlKras",
+   "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+   "Stary Kod stacji": null,
+   "Wskaźnik - kod": "C6H6",
+   "Wskaźnik": "benzen",
+   "Czas uśredniania": "24-godzinny",
+   "Typ pomiaru": "manualny",
+   "Data uruchomienia": "07/20/2007",
+   "Data zamknięcia": "12/31/2015",
+   "Województwo": "MAŁOPOLSKIE",
+   "Nazwa strefy": "aglomeracja krakowska"
+  },
+  {
+   "Nr": 2299,
+   "Kod stanowiska": "MpKrakAlKras-CO-1g",
+   "Kod stacji": "MpKrakAlKras",
+   "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+   "Stary Kod stacji": null,
+   "Wskaźnik - kod": "CO",
+   "Wskaźnik": "tlenek węgla",
+   "Czas uśredniania": "1-godzinny",
+   "Typ pomiaru": "automatyczny",
+   "Data uruchomienia": "12/31/2003",
+   "Data zamknięcia": null,
+   "Województwo": "MAŁOPOLSKIE",
+   "Nazwa strefy": "aglomeracja krakowska"
+  },
+  {
+   "Nr": 2300,
+   "Kod stanowiska": "MpKrakAlKras-NO-1g",
+   "Kod stacji": "MpKrakAlKras",
+   "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+   "Stary Kod stacji": null,
+   "Wskaźnik - kod": "NO",
+   "Wskaźnik": "tlenek azotu",
+   "Czas uśredniania": "1-godzinny",
+   "Typ pomiaru": "automatyczny",
+   "Data uruchomienia": "01/01/2003",
+   "Data zamknięcia": null,
+   "Województwo": "MAŁOPOLSKIE",
+   "Nazwa strefy": "aglomeracja krakowska"
+  }
+ ],
+ "meta": {
+  "dc:description": "Usługa sieciowa udostępniająca metadane stacji pomiarowych: kod stacji, międzynarodowy kod stacji, nazwa stacji, stary kod stacji, data uruchomienia, data zamknięcia, typ stacji, typ obszaru, rodzaj stacji, województwo, miejscowość, ulica, współrzędne geograficzne (WGS84 φ N, WGS84 λ E) oraz metadane stanowisk pomiarowych: kod stanowiska, kod stacji, nazwa stacji, stary kod stacji, wskaźnik – kod, wskaźnik, czas uśredniania, typ pomiaru, data uruchomienia, data zamknięcia, województwo, nazwa strefy",
+  "sy:updateFrequency": "1",
+  "dc:language": "pol (ISO 639-2 / ISO 639-3)",
+  "schema:contentType": "application/ld+json",
+  "schema:provider": {
+   "@context": "https://schema.org",
+   "@type": "Organization",
+   "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Warszawa",
+    "postalCode": "02-362",
+    "streetAddress": "Bitwy Warszawskiej 1920 3"
+   },
+   "email": "api@gios.gov.pl",
+   "name": "Główny Inspektorat Ochrony Środowiska"
+  },
+  "dc:title": "Metadane stacji i stanowisk pomiarowych",
+  "schema:datePublished": "03.11.2022",
+  "schema:keywords": "powietrze, jakość powietrza, zanieczyszczenie powietrza, stacje pomiarowe, stanowiska pomiarowe, monitoring powietrza, Państwowy Monitoring Środowiska, środowisko, stan środowiska",
+  "sy:updatePeriod": "year",
+  "schema:isPartOf": "Państwowy Monitoring Środowiska, Jakość powietrza"
+ },
+ "links": {
+  "next": "https://api.gios.gov.pl/pjp-api/v1/rest/metadata/sensors?size=500&filter%5Bkod-stacji%5D=MpKrakAlKras%2CMpKrakBujaka%2CMpKrakBulwar%2CMpKrakZloRog%2CMpKrakOsPias%2CMpKrakWadow%2CMpKrakSwoszo%2CMpKrakKamien%2CMpKrakPollan&page=1&size=500",
+  "last": "https://api.gios.gov.pl/pjp-api/v1/rest/metadata/sensors?size=500&filter%5Bkod-stacji%5D=MpKrakAlKras%2CMpKrakBujaka%2CMpKrakBulwar%2CMpKrakZloRog%2CMpKrakOsPias%2CMpKrakWadow%2CMpKrakSwoszo%2CMpKrakKamien%2CMpKrakPollan&page=0&size=500",
+  "prev": "https://api.gios.gov.pl/pjp-api/v1/rest/metadata/sensors?size=500&filter%5Bkod-stacji%5D=MpKrakAlKras%2CMpKrakBujaka%2CMpKrakBulwar%2CMpKrakZloRog%2CMpKrakOsPias%2CMpKrakWadow%2CMpKrakSwoszo%2CMpKrakKamien%2CMpKrakPollan&page=0&size=500",
+  "self": "https://api.gios.gov.pl/pjp-api/v1/rest/metadata/sensors?size=500&filter%5Bkod-stacji%5D=MpKrakAlKras%2CMpKrakBujaka%2CMpKrakBulwar%2CMpKrakZloRog%2CMpKrakOsPias%2CMpKrakWadow%2CMpKrakSwoszo%2CMpKrakKamien%2CMpKrakPollan&page=0&size=500",
+  "first": "https://api.gios.gov.pl/pjp-api/v1/rest/metadata/sensors?size=500&filter%5Bkod-stacji%5D=MpKrakAlKras%2CMpKrakBujaka%2CMpKrakBulwar%2CMpKrakZloRog%2CMpKrakOsPias%2CMpKrakWadow%2CMpKrakSwoszo%2CMpKrakKamien%2CMpKrakPollan&page=0&size=500"
+ },
+ "totalPages": 1
+}
