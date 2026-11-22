@@ -55,6 +55,7 @@ def ingest_current(
         )
 
     # Every log line inside this block carries run_id, including lines from gios.py
+    # In that way, we treat each log line as an `event` and can filter events by run_id to get a full picture
     with structlog.contextvars.bound_contextvars(run_id=run_id):
         for sensor_id in sensor_ids:
             path = f"/data/getData/{sensor_id}"

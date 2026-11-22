@@ -28,6 +28,21 @@ def _mutate(body: str, change: dict[str, object]) -> str:
     return json.dumps(data, ensure_ascii=False)
 
 
+def test_duplicate_context_key_is_harmless(current_body: str) -> None:
+    """Real GIOS bodies repeat the "@context" key. Parsing keeps the last one;
+    the readings are unaffected because the contract never reads "@context"."""
+    data = json.loads(current_body)
+    readings = json.dumps(data["Lista danych pomiarowych"], ensure_ascii=False)
+    raw = (
+        '{"@context":{"meta":"https://schema.org/meta"},"@context":{"links":"x"},'
+        f'"Lista danych pomiarowych":{readings},"totalPages":1}}'
+    )
+    assert raw.count('"@context"') == 2
+    page = parse_current_page(raw)
+    assert len(page.readings) == 5
+    assert page.unknown_reading_fields() == set()
+
+
 def test_null_value_is_a_missing_reading(current_body: str) -> None:
     page = parse_current_page(_mutate(current_body, {"Wartość": None}))
     assert page.readings[0].value is None

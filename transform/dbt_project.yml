@@ -1,0 +1,16 @@
+name: airledger
+version: "0.1.0"
+profile: airledger
+
+model-paths: ["models"]
+# jinja helper functions in macros/
+macro-paths: ["macros"]
+test-paths: ["tests"]
+# SQL and build artifacts
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  airledger:
+    # applies to every model under `airledger`
+    +materialized: table

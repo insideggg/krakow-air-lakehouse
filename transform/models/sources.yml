@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: air_raw
+    schema: air_raw
+    description: Append-only landing zone written by `airledger load`.
+    tables:
+      - name: gios_measurements_landed
+        description: "Grain: one row per sensor, measured hour and fetch."
+        columns:
+          - name: sensor_id
+            data_tests: [not_null]
+          - name: measured_at_local
+            data_tests: [not_null]
+          - name: fetched_at
+            data_tests: [not_null]
