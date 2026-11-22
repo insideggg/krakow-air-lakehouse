@@ -1,3 +1,4 @@
+# Daylight Saving Time (DST)
 ## duckdb 2.0.0 & bigquery
 
 | case | local (Warsaw) | kind | duckdb | bigquery | fold=0 | fold=1 |
@@ -12,3 +13,8 @@
 | spring 02:00 | 2027-03-28 02:00:00 | does not exist | 2027-03-28 01:00 | 2027-03-28 01:00 | 2027-03-28 01:00 | 2027-03-28 00:00 |
 | spring 02:30 | 2027-03-28 02:30:00 | does not exist | 2027-03-28 01:30 | 2027-03-28 01:30 | 2027-03-28 01:30 | 2027-03-28 00:30 |
 | spring 03:00 | 2027-03-28 03:00:00 | normal | 2027-03-28 01:00 | 2027-03-28 01:00 | 2027-03-28 01:00 | 2027-03-28 01:00 |
+
+# Service app latency measurements
+
+1. Cold-start request: ~1.2s
+2. Warm: 0.271965s
