@@ -13,6 +13,7 @@ from airledger.clock import Clock, utc_now
 
 log = structlog.stdlib.get_logger(__name__)
 
+# We will retry if the status code represents server says "not now"
 RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
 
 

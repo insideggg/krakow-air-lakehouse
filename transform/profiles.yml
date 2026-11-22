@@ -1,0 +1,18 @@
+# can be commited, no secrets. every env-specific value comes from an env variables
+airledger:
+  target: "{{ env_var('AIRLEDGER_DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('AIRLEDGER_DUCKDB_PATH', 'data/airledger.duckdb') }}"
+      schema: air_gold
+      threads: 1
+    prod:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('AIRLEDGER_GCP_PROJECT') }}"
+      dataset: air_gold
+      location: "{{ env_var('AIRLEDGER_BQ_LOCATION', 'europe-central2') }}"
+      threads: 4
+      maximum_bytes_billed: 1000000000
+      job_execution_timeout_seconds: 300

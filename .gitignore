@@ -10,6 +10,7 @@ __pycache__/
 data/
 *.duckdb
 .env
+recall/
 
 # dbt run artefacts
 transform/target/

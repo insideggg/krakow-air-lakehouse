@@ -8,10 +8,26 @@ from pathlib import Path
 import httpx
 import pytest
 
+from airledger.bronze import LocalBronzeStore
 from airledger.gios import GiosClient
+from airledger.transform import dbt_executable
+from airledger.warehouse.duckdb_wh import DuckDBWarehouse
 
 FIXTURES = Path(__file__).parent / "fixtures"
 T0 = datetime(2026, 11, 16, 10, 5, 0, tzinfo=UTC)
+
+
+def _find_dbt() -> str | None:
+    try:
+        return dbt_executable()
+    except FileNotFoundError:
+        return None
+
+
+# Resolved the same way the pipeline resolves it, so a test that runs here
+# proves the pipeline would find dbt too
+DBT = _find_dbt()
+needs_dbt = pytest.mark.skipif(DBT is None, reason="dbt is not installed: uv sync --all-extras")
 
 
 class FakeClock:
@@ -35,6 +51,16 @@ def clock() -> FakeClock:
 @pytest.fixture
 def current_body() -> str:
     return (FIXTURES / "current_pm10.json").read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def store(tmp_path: Path) -> LocalBronzeStore:
+    return LocalBronzeStore(tmp_path / "bronze")
+
+
+@pytest.fixture
+def warehouse(tmp_path: Path) -> DuckDBWarehouse:
+    return DuckDBWarehouse(tmp_path / "wh.duckdb", raw_schema="air_raw", gold_schema="air_gold")
 
 
 Handler = Callable[[httpx.Request], httpx.Response]

@@ -1,0 +1,11 @@
+# Allow list
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!transform/
+!app/
+transform/target/
+transform/logs/
+**/__pycache__/
