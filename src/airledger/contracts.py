@@ -1,4 +1,4 @@
-"""Code form of contracts/gios_current_v1.yaml.
+"""Code form of contracts/gios_current_v1.yaml and contracts/gios_archival_v1.yaml.
 
 The source's field names live here and nowhere else. If GIOS renames a key,
 this module is the single place that breaks, and it breaks before any row is
@@ -20,8 +20,10 @@ class ContractViolation(Exception):
     """The source broke the contract. Stop before loading anything"""
 
 
-class CurrentReading(BaseModel):
-    """One hourly reading as the current-data endpoint publishes it"""
+class Reading(BaseModel):
+    """One hourly reading. Both endpoints share these 3 keys.
+    This base covers current endpoint
+    """
 
     model_config = ConfigDict(extra="allow")
 
@@ -49,20 +51,51 @@ class CurrentReading(BaseModel):
         raise ValueError(f"value must be a number or null, got {type(raw).__name__}")
 
 
-class CurrentPage(BaseModel):
-    """One page of the current-data response"""
+class ArchivalReading(Reading):
+    station_name: str = Field(alias="Nazwa stacji")
+
+
+class Page(BaseModel):
+    """What the loader needs from any page, whichever endpoint it came from."""
 
     model_config = ConfigDict(extra="allow")
 
-    readings: list[CurrentReading] = Field(alias="Lista danych pomiarowych")
+    raw_readings: list[Reading] | None
+
+    @property
+    def readings(self) -> list[Reading]:
+        return self.raw_readings or []
+
+    @property
+    def list_was_null(self) -> bool:
+        return self.raw_readings is None
 
     def unknown_reading_fields(self) -> set[str]:
         """Keys the contract does not list. Warn about them; never fail on them"""
         return {key for readings in self.readings for key in (readings.model_extra or {})}
 
 
-def parse_current_page(body: str) -> CurrentPage:
+class CurrentPage(Page):
+    raw_readings: list[Reading] | None = Field(alias="Lista danych pomiarowych")
+
+
+class ArchivalPage(Page):
+    raw_readings: list[ArchivalReading] | None = Field(alias="Lista archiwalnych wyników pomiarów")
+
+
+_PAGE_BY_ENDPOINT: dict[str, type[Page]] = {"current": CurrentPage, "archival": ArchivalPage}
+
+
+def parse_page(body: str, source_endpoint: str) -> Page:
     try:
-        return CurrentPage.model_validate_json(body)
+        page_type = _PAGE_BY_ENDPOINT[source_endpoint]
+    except KeyError:
+        raise ContractViolation(f"no contract for source_endpoint={source_endpoint!r}") from None
+    try:
+        return page_type.model_validate_json(body)
     except ValidationError as exc:
         raise ContractViolation(str(exc)) from exc
+
+
+def parse_current_page(body: str) -> Page:
+    return parse_page(body, "current")

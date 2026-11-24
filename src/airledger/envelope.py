@@ -6,14 +6,15 @@ import json
 from dataclasses import asdict, dataclass
 from datetime import datetime
 
-SCHEMA_VERSION = 1
+# v2: sensor_id may be null (metadata responses belong to no sensor)
+SCHEMA_VERSION = 2
 
 
 @dataclass(frozen=True, slots=True)
 class Envelope:
     run_id: str
-    source_endpoint: str  # "current" in dev phase 1, "archival" joins in phase 2
-    sensor_id: int
+    source_endpoint: str  # "current", "archival" or "metadata"
+    sensor_id: int | None
     url: str
     page: int
     fetched_at: datetime  # timezone-aware UTC

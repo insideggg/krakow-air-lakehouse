@@ -26,6 +26,8 @@ _COLUMNS = {
     "sensor_id": "bigint not null",
     "sensor_code": "varchar not null",
     "measured_at_local": "timestamp not null",
+    "measured_at_utc": "timestamptz not null",
+    "local_time_issue": "varchar",
     "value": "double",
     "source_endpoint": "varchar not null",
     "fetched_at": "timestamptz not null",
@@ -65,9 +67,11 @@ class DuckDBWarehouse:
         # fetchall() returns tuples
         return {row[0] for row in rows}
 
-    def append_landing(self, rows: Sequence[LandingRow]) -> int:
+    def append_landing(self, bronze_uri: str, rows: Sequence[LandingRow]) -> int:
         if not rows:
             return 0
+        if any(row.bronze_uri != bronze_uri for row in rows):
+            raise ValueError("every row must come from the bronze object being appended")
         # Bulk load from NDJSON, the same shape BigQuery's load job receives.
         # One statement, so the append is atomic. Row-by-row executemany was
         # measured at about 110x slower for 2,880 rows
@@ -77,16 +81,20 @@ class DuckDBWarehouse:
                 for row in rows:
                     handle.write(json.dumps(row.as_json(), ensure_ascii=False) + "\n")
             with self._connect() as con:
-                con.execute(
+                # atomicity -> insert rows to landing table + idempotency check `where not exists`
+                result = con.execute(
                     f"""
                     insert into {self._landing}
                     select * from read_json(
                         ?, format = 'newline_delimited', columns = {_JSON_COLUMNS}
                     )
+                    where not exists (
+                        select 1 from {self._landing} where bronze_uri = ?
+                    )
                     """,
-                    [str(staged)],
-                )
-        return len(rows)
+                    [str(staged), bronze_uri],
+                ).fetchone()
+        return int(result[0]) if result else 0
 
     def latest_readings(self, sensor_id: int, since: datetime) -> list[Reading]:
         # timezone('UTC', ...) returns naive UTC, needs no extra tz package

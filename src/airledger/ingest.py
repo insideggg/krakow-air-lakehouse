@@ -17,8 +17,8 @@ log = structlog.stdlib.get_logger(__name__)
 SOURCE_ENDPOINT = "current"
 
 
-def bronze_prefix(fetch_date: date) -> str:
-    return f"gios/{SOURCE_ENDPOINT}/fetch_date={fetch_date:%Y-%m-%d}/"
+def bronze_prefix(endpoint: str, fetch_date: date) -> str:
+    return f"gios/{endpoint}/fetch_date={fetch_date:%Y-%m-%d}/"
 
 
 @dataclass(frozen=True, slots=True)

@@ -45,7 +45,7 @@ fields:
   - source_name: "Data"
     name: measured_at_fixed_cet
     type: string
-    format: "%Y-%m-%d %H:%M:%S"
+    format: "%Y-%m-%d %H:%M:%S"   # no offset
     required: true
   - source_name: "Wartość"
     name: value
@@ -62,6 +62,7 @@ expectations:
   reconciliation: "for hours present in both, value equals the newest current-endpoint value (ref: 68/68 equal)"
 
 on_violation:
+  base: stop the load of that bronze object; bronze keeps the evidence
   http_429: backoff_and_resume_from_checkpoint
   http_status_not_200: retry_then_fail_request
   record_path_null_or_missing: fail_request
@@ -71,3 +72,7 @@ on_violation:
   value_out_of_range: quarantine_row
   value_null: keep_and_flag
   reconciliation_mismatch: warn_and_log          # a real correction or a clock bug: both worth seeing
+on_unknown_field: warn, load the known fields
+limits:
+  calls_per_minute: 2                             # documented; not enforced by the server (Q9)
+  timeout_s: 180                                  # slowest measured call 126.6 s (Q8)

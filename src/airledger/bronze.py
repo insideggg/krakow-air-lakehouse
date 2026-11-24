@@ -14,6 +14,8 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
+from google.api_core.exceptions import PreconditionFailed
+
 if TYPE_CHECKING:
     from google.cloud.storage import Bucket
 
@@ -74,11 +76,14 @@ class GcsBronzeStore:
 
     def write(self, key: str, lines: Iterable[str]) -> str:
         blob = self._bucket.blob(self._name(key))
-        # if_generation_match=0: create only if no live object has this name
-        blob.upload_from_string(
-            _encode(lines), content_type="application/gzip", if_generation_match=0
-        )
-        return self.uri(key)
+        try:
+            # if_generation_match=0: create only if no live object has this name
+            blob.upload_from_string(
+                _encode(lines), content_type="application/gzip", if_generation_match=0
+            )
+            return self.uri(key)
+        except PreconditionFailed as exc:
+            raise FileExistsError(f"Bronze object already exists: {self.uri(key)}") from exc
 
     def list_keys(self, prefix: str) -> list[str]:
         strip = len(self._prefix) + 1 if self._prefix else 0

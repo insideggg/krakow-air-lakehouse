@@ -17,6 +17,8 @@ class LandingRow:
     sensor_id: int
     sensor_code: str
     measured_at_local: datetime  # naive, exactly as published
+    measured_at_utc: datetime  # end of the averaging hour, timezone-aware UTC (ADR-004)
+    local_time_issue: str | None  # "ambiguous" or "nonexistent" when the label names no instant
     value: float | None
     source_endpoint: str
     fetched_at: datetime  # timezone-aware UTC
@@ -28,9 +30,9 @@ class LandingRow:
         return {
             "sensor_id": self.sensor_id,
             "sensor_code": self.sensor_code,
-            "measured_at_local": self.measured_at_local.isoformat(
-                sep=" "
-            ),  # # "2026-11-15 14:00:00"
+            "measured_at_local": self.measured_at_local.isoformat(sep=" "),  # "2026-11-15 14:00:00"
+            "measured_at_utc": self.measured_at_utc.isoformat(),
+            "local_time_issue": self.local_time_issue,
             "value": self.value,
             "source_endpoint": self.source_endpoint,
             "fetched_at": self.fetched_at.isoformat(),  # "2026-11-16T10:05:00+00:00"
