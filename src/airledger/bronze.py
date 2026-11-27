@@ -11,13 +11,16 @@ adapter; the hosted job uses Cloud Storage. Neither can overwrite an object.
 
 import gzip
 from collections.abc import Iterable, Iterator
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from google.api_core.exceptions import PreconditionFailed
-
 if TYPE_CHECKING:
     from google.cloud.storage import Bucket
+
+
+def bronze_prefix(source_endpoint: str, fetch_date: date) -> str:
+    return f"gios/{source_endpoint}/fetch_date={fetch_date:%Y-%m-%d}/"
 
 
 class BronzeStore(Protocol):
@@ -76,14 +79,17 @@ class GcsBronzeStore:
 
     def write(self, key: str, lines: Iterable[str]) -> str:
         blob = self._bucket.blob(self._name(key))
+
+        from google.api_core.exceptions import PreconditionFailed
+
         try:
             # if_generation_match=0: create only if no live object has this name
             blob.upload_from_string(
                 _encode(lines), content_type="application/gzip", if_generation_match=0
             )
-            return self.uri(key)
         except PreconditionFailed as exc:
             raise FileExistsError(f"Bronze object already exists: {self.uri(key)}") from exc
+        return self.uri(key)
 
     def list_keys(self, prefix: str) -> list[str]:
         strip = len(self._prefix) + 1 if self._prefix else 0

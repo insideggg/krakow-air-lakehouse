@@ -121,7 +121,7 @@ def load_fetch_date(
                 rows.extend(parsed.rows)
                 if parsed.list_was_null and envelope.sensor_id is not None:
                     empty.append(envelope.sensor_id)
-            rows_loaded += sink.append_landing(rows)
+            rows_loaded += sink.append_landing(uri, rows)
             loaded += 1
 
     if empty:

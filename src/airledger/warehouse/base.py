@@ -21,9 +21,9 @@ FACT_TABLE = "fct_measurement_hourly"
 class LandingSink(Protocol):
     def ensure_landing_table(self) -> None: ...
 
-    def loaded_bronze_uris(self, bronze_uri: str, fetch_date: date) -> set[str]: ...
+    def loaded_bronze_uris(self, fetch_date: date) -> set[str]: ...
 
-    def append_landing(self, rows: Sequence[LandingRow]) -> int:
+    def append_landing(self, bronze_uri: str, rows: Sequence[LandingRow]) -> int:
         """Append the rows of one bronze object, atomically and at most once.
 
         Returns how many rows were written: 0 if this object was already loaded,
