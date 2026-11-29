@@ -1,17 +1,19 @@
-# can be commited, no secrets. every env-specific value comes from an env variables
+# Can be commited, no secrets. every env-specific value comes from an env variables
 airledger:
   target: "{{ env_var('AIRLEDGER_DBT_TARGET', 'dev') }}"
   outputs:
     dev:
       type: duckdb
       path: "{{ env_var('AIRLEDGER_DUCKDB_PATH', 'data/airledger.duckdb') }}"
-      schema: air_gold
+      schema: "{{ env_var('AIRLEDGER_GOLD_DATASET', 'air_gold') }}"
       threads: 1
+      settings:
+        TimeZone: UTC   # BigQuery computes in UTC; dev must not use the local zone
     prod:
       type: bigquery
       method: oauth
       project: "{{ env_var('AIRLEDGER_GCP_PROJECT') }}"
-      dataset: air_gold
+      dataset: "{{ env_var('AIRLEDGER_GOLD_DATASET', 'air_gold') }}"
       location: "{{ env_var('AIRLEDGER_BQ_LOCATION', 'europe-central2') }}"
       threads: 4
       maximum_bytes_billed: 1000000000

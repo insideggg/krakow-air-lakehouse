@@ -2,9 +2,11 @@ version: 2
 
 models:
   - name: fct_measurement_hourly
+    config:
+      tags: ["hourly"]  # the hourly job builds only this (cli.HOURLY_SELECTION)
     description: >
-      Newest published value per sensor and hour. Grain: one row per sensor
-      per UTC hour.
+      The value we trust most per sensor and hour. Grain: one row per sensor per UTC
+      hour, where measured_at_utc is the END of the averaging hour.
     columns:
       - name: sensor_id
         data_tests: [not_null]
@@ -12,3 +14,23 @@ models:
         data_tests: [not_null]
       - name: last_fetched_at
         data_tests: [not_null]
+      - name: local_time_issue
+        description: Not null only while no unflagged row exists for the hour.
+
+  - name: int_reading_fetches
+    description: "Grain: one row per sensor, UTC hour and fetch"
+    config:
+      materialized: view
+    columns:
+        - name: change_kind
+          data_tests:
+            - not_null
+            - accepted_values:
+                arguments:
+                  values: ["first_seen", "late_fill", "retraction", "correction", "unchanged"]
+
+  - name: mart_value_changes
+    description: "The correction log. Grain: one row per change of a published value."
+
+  - name: mart_correction_summary
+    description: "One row: correction and late-fill rates over the whole history."
