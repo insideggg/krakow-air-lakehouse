@@ -32,19 +32,20 @@ ROWS = [
 ]
 
 
-def best_of(runs: int, fn: Callable[[DuckDBWarehouse], None]) -> float:
+def best_of(runs: int, fn: Callable[[str, DuckDBWarehouse], None]) -> float:
+    bronze_uri = "file:///bench"
     times = []
     for _ in range(runs):
         with tempfile.TemporaryDirectory() as tmp:
             wh = DuckDBWarehouse(Path(tmp) / "b.duckdb", raw_schema="air_raw", gold_schema="g")
             wh.ensure_landing_table()
             start = time.perf_counter()
-            fn(wh)
+            fn(bronze_uri, wh)
             times.append(time.perf_counter() - start)
     return min(times) * 1000
 
 
-def row_by_row(wh: DuckDBWarehouse) -> None:
+def row_by_row(bronze_uri: str, wh: DuckDBWarehouse) -> None:
     values = [tuple(r.as_json().values()) for r in ROWS]
     with duckdb.connect(str(wh._path)) as con:
         con.executemany(
@@ -53,8 +54,8 @@ def row_by_row(wh: DuckDBWarehouse) -> None:
         )
 
 
-def bulk(wh: DuckDBWarehouse) -> None:
-    wh.append_landing(ROWS)
+def bulk(bronze_uri: str, wh: DuckDBWarehouse) -> None:
+    wh.append_landing(bronze_uri, ROWS)
 
 
 if __name__ == "__main__":

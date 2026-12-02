@@ -21,6 +21,8 @@ with ranked as (
         sensor_code,
         measured_at_utc,
         value,
+        local_time_issue,
+        source_endpoint,
         fetched_at,
         row_number() over (
             partition by sensor_id, measured_at_local

@@ -68,13 +68,13 @@ def plan_chunks(
 
     Newest first, all sensors per window: if a run stops halfway, every sensor has the
     same recent history, which is what the app shows first. Chunk edges are aligned to
-    `end`, so tomorrow's plan reuses today's chunks instead of shifting them by a day.
+    `end`, keep start and end fixed between runs, or every marker key changes.
     ---
     Example: sensor_ids = [10, 20]
              start = date(2026, 11, 1)
              end = date(2026, 11, 7) (7 days total)
              chunk_days = 3
-        1. 7 - chunk_days - 1 = 5 (5 Nov) -> [5, 6, 7]
+        1. 7 - (chunk_days - 1) = 5 (5 Nov) -> [5, 6, 7]
         2. move `first` pointer right before 5 -> 4
         Repeat: step 1 and 2
         When reach start or distance between `start` and last < chunk_days -> trunk this window

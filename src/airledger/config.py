@@ -1,5 +1,6 @@
 """Runtime settings. Every value comes from the environment (prefix: AIRLEDGER_)."""
 
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
@@ -13,6 +14,23 @@ class Settings(BaseSettings):
     gios_base_url: str = "https://api.gios.gov.pl/pjp-api/v1/rest"
     sensor_ids: list[int] = []  # env form is JSON: AIRLEDGER_SENSOR_IDS=[401,402]
     page_size: int = 500
+    http_timeout_s: float = 30.0
+    # Archival and metadata: 126.6 s measured for the slowest call
+    archival_timeout_s: float = 180.0
+    # Documented 2 a minute, not enforced by the server: we enforce it
+    archival_min_interval_s: float = 30.0
+
+    # Archival
+    backfill_start: date | None = None
+    backfill_end: date | None = (
+        None  # the day live collection began (2026-11-15) and from this point we move backwards
+    )
+    backfill_days: int = 365
+    backfill_chunk_days: int = 20  # 20 * 24 = 480 rows: one page at page_size 500
+    backfill_budget_s: float = 2100.0  # 35 min: the re-check takes ~15min of the 1h timeout
+    recheck_day_number: int = 3
+    # Passed verbatim as filter[kod-stacji] to the metadata endpoints
+    station_filter: str = "MpKrak"
 
     # Bronze: a local folder, or gs://bucket/prefix
     bronze_root: str = "data/bronze"

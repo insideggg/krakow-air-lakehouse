@@ -4,14 +4,23 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # re-deploy main by hand, through the same gates
 
-# A new push to the same branch cancels the run it replaces
+# A new push to the same branch cancels the run it replaces, except a deployment in flight
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
+
+env:
+  GCP_PROJECT: airledger-1134b9
+  GCP_REGION: europe-central2
+  # from terraform (not a secrets)
+  WIF_PROVIDER: projects/741251645087/locations/global/workloadIdentityPools/github/providers/github-actions
+  CI_SA: airledger-ci@airledger-1134b9.iam.gserviceaccount.com
+  DEPLOYER_SA: airledger-deployer@airledger-1134b9.iam.gserviceaccount.com
 
 jobs:
   verify:
@@ -36,3 +45,59 @@ jobs:
         run: uv run dbt parse --project-dir transform --profiles-dir transform --target prod
         env:
           AIRLEDGER_GCP_PROJECT: ci
+
+  bigquery:
+    # Fork PRs get on OIDC token, so they stop at `verify`; that is the safe default
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # the ci datasets are shared: one integration run at a time, queued, never canceled
+    concurrency:
+      group: bigquery-ci
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # lets the job ask GitHub for OIDC token
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --all-extras
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.CI_SA }}
+      - name: Integration test against real BigQuery
+        run: uv run pytest -q -m bigquery
+        env:
+          AIRLEDGER_BQ_IT: "1"
+          AIRLEDGER_GCP_PROJECT: ${{ env.GCP_PROJECT }}
+          AIRLEDGER_RAW_DATASET: "air_raw_ci"
+          AIRLEDGER_GOLD_DATASET: "air_gold_ci"
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [verify, bigquery]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@v3.0.1
+      - run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+      - name: Build, push, deploy, smoke test (rolls back on failure)
+        run: deploy/deploy.sh "${GITHUB_SHA}"
+        env:
+          PROJECT: ${{ env.GCP_PROJECT }}
+          REGION: ${{ env.GCP_REGION }}

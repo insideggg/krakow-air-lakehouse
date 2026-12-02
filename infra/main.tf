@@ -1,5 +1,5 @@
 # Terraform owns what changes monthly: storage, datasets, identities, the schedule.
-# `make deploy` owns what changes per commit: the job and the service revisions
+# `make deploy`, deploy/deploy.sh owns what changes per commit: the job and the service revisions
 
 locals {
   apis = [
@@ -7,10 +7,13 @@ locals {
     "bigquery.googleapis.com",
     "cloudscheduler.googleapis.com",
     "iam.googleapis.com",
+    "iamcredentials.googleapis.com",
     "run.googleapis.com",
+    "sts.googleapis.com",
     "storage.googleapis.com",
   ]
   pipeline_job_name = "airledger-pipeline"
+  archival_job_name = "airledger-archival"
 }
 
 resource "google_project_service" "apis" {
@@ -156,6 +159,25 @@ resource "google_cloud_scheduler_job" "pipeline_hourly" {
   http_target {
     http_method = "POST"
     uri = "https://run.googleapis.com/v2/projects/${var.project_id}/locations/${var.region}/jobs/${local.pipeline_job_name}:run"
+
+    oauth_token {
+      service_account_email = google_service_account.scheduler.email
+    }
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_cloud_scheduler_job" "archival_daily" {
+  name = "airledger-archival-daily"
+  region = var.region
+  schedule = var.archival_schedule
+  time_zone = "Etc/UTC"
+  attempt_deadline = "180s"
+
+  http_target {
+    http_method = "POST"
+    uri = "https://run.googleapis.com/v2/projects/${var.project_id}/locations/${var.region}/jobs/${local.archival_job_name}:run"
 
     oauth_token {
       service_account_email = google_service_account.scheduler.email

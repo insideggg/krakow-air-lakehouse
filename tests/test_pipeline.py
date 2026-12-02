@@ -1,4 +1,5 @@
-"""The skeleton end to end local adapters: API -> bronze -> landing -> dbt -> app query."""
+"""The skeleton end to end local adapters: API -> bronze -> landing -> dbt -> app query.
+current_body -> 5 real API records from FIXTURES."""
 
 import json
 import os
@@ -15,13 +16,15 @@ from airledger.bronze import LocalBronzeStore
 from airledger.contracts import ContractViolation
 from airledger.envelope import Envelope
 from airledger.gios import GiosClient
-from airledger.ingest import ingest_current
-from airledger.landing import load_fetch_date, parse_envelope
+from airledger.ingest import ingest_current, recheck_archival
+from airledger.landing import load_fetch_date, load_range, parse_envelope
 from airledger.warehouse.duckdb_wh import DuckDBWarehouse
+from conftest import FIXTURES
 from tests.conftest import DBT, FakeClock, Handler, needs_dbt
 
 REPO = Path(__file__).parents[1]
-LANDING = "air_raw.gios_measurements_landed"
+LANDING = "air_raw.gios_measurements_landed_v2"
+FACT = "air_gold.fct_measurement_hourly"
 
 
 def ok(body: str) -> Handler:
@@ -153,31 +156,52 @@ def test_failed_fetch_yields_no_rows() -> None:
     assert parse_envelope(envelope, bronze_uri="file:///x", fetch_date=date(2026, 11, 16)) == []
 
 
-@pytest.mark.dbt
-@needs_dbt
-def test_skeleton_end_to_end_with_correction(
+def test_appending_the_same_object_twice_writes_it_ones(
     make_client: Callable[[Handler], GiosClient],
     store: LocalBronzeStore,
     warehouse: DuckDBWarehouse,
     clock: FakeClock,
     current_body: str,
-    tmp_path: Path,
 ) -> None:
-    """Two fetches, the second corrects one value. The fact table shows one row
-    per hour, with the corrected value"""
-    ingest_current(client=make_client(ok(current_body)), store=store, sensor_ids=[401], clock=clock)
-
-    corrected = json.loads(current_body)
-    corrected["Lista danych pomiarowych"][0]["Wartość"] = 12.0  # was 8.9
-    clock.advance(hours=1)
+    """Two runs that both passed the "already loaded" check: the second insert is a no-op"""
     result = ingest_current(
-        client=make_client(ok(json.dumps(corrected, ensure_ascii=False))),
-        store=store,
-        sensor_ids=[401],
-        clock=clock,
+        client=make_client(ok(current_body)), store=store, sensor_ids=[401], clock=clock
+    )
+    envelope = Envelope.from_json(next(store.read(store.list_keys("gios/")[0])))
+    rows = parse_envelope(envelope, bronze_uri=result.bronze_uri, fetch_date=result.fetch_date)
+    warehouse.ensure_landing_table()
+    assert warehouse.append_landing(result.bronze_uri, rows) == 5
+    assert warehouse.append_landing(result.bronze_uri, rows) == 0
+    assert count(warehouse) == 5
+
+
+def test_rows_carry_utc_from_the_loader(
+    make_client: Callable[[Handler], GiosClient],
+    store: LocalBronzeStore,
+    warehouse: DuckDBWarehouse,
+    clock: FakeClock,
+    current_body: str,
+) -> None:
+    result = ingest_current(
+        client=make_client(ok(current_body)), store=store, sensor_ids=[401], clock=clock
     )
     load_fetch_date(store=store, sink=warehouse, fetch_date=result.fetch_date)
+    with duckdb.connect(str(warehouse._path), read_only=True) as con:
+        con.execute("set timezone = 'UTC'")
+        local, utc = con.execute(
+            f"select measured_at_local, measured_at_utc from {LANDING} order by 1 desc limit 1"
+        ).fetchone()  # type: ignore[misc]
+        assert local == datetime(2026, 11, 15, 14, 0)  # noqa: DTZ001 - as published
+        assert utc == datetime(2026, 11, 15, 13, 0, tzinfo=UTC)  # covered in Python
 
+
+# --- end to end: bronze -> landing -> dbt, on the nights that break pipelines
+
+ARCHIVAL_BODY = (FIXTURES / "archival_dst_2026_10_25.json").read_text(encoding="utf-8")
+LIST = "Lista danych pomiarowych"
+
+
+def run_dbt(warehouse: DuckDBWarehouse, tmp_path: Path) -> None:
     env = {
         **os.environ,
         "AIRLEDGER_DUCKDB_PATH": str(warehouse._path),
@@ -185,18 +209,131 @@ def test_skeleton_end_to_end_with_correction(
         "DBT_LOG_PATH": str(tmp_path / "dbt-logs"),
     }
     transform = REPO / "transform"
-    subprocess.run(
-        [DBT, "build", "--project-dir", str(transform), "--profiles-dir", str(transform),
-         "--target", "dev"],
-        check=True, env=env, cwd=REPO,
+    done = subprocess.run(
+        [DBT, "--warn-error", "build", "--project-dir", str(transform),
+         "--profiles-dir", str(transform), "--target", "dev"],
+        env=env, cwd=REPO, capture_output=True, text=True,
     )  # fmt: skip
+    assert done.returncode == 0, done.stdout[-4000:]  # dbt's own report when a build fails
 
-    assert count(warehouse) == 10
-    assert count(warehouse, "air_gold.fct_measurement_hourly") == 5
 
-    readings = warehouse.latest_readings(401, datetime(2026, 11, 15, tzinfo=UTC))
-    assert len(readings) == 5
-    newest = readings[-1]
-    assert newest.measured_at_utc == datetime(2026, 11, 15, 13, 0, tzinfo=UTC)  # 14:00 Warsaw
-    assert newest.value == 12.0  # the correction must won
-    assert newest.last_fetched_at == clock.now
+def rows(warehouse: DuckDBWarehouse, sql: str) -> list[tuple[object, ...]]:
+    with duckdb.connect(str(warehouse._path), read_only=True) as con:
+        con.execute("set timezone = 'UTC")
+        return con.execute(sql).fetchall()
+
+
+def build_history(
+    make_client: Callable[[Handler], GiosClient],
+    store: LocalBronzeStore,
+    clock: FakeClock,
+    current_body: str,
+) -> None:
+    """Four fetches of sensor 401, each one a real-world problem:
+
+    1. current, 15 Nov 14:05 Warsaw: the newest hour (14:00) is still null.
+    2. current, one hour later: 14:00 is filled (a late fill), 13:00 changed (a correction).
+    3. archival re-check: the October night on the fixed UTC+01:00 clock, both 02:00s present.
+    4. current, fetched AFTER the re-check: 02:00 Warsaw, which happened twice. Value 99.0.
+       The current window still holds that night for two more days, so in production the
+       newest fetch of the ambiguous hour is usually the guess, not the archival row.
+    """
+    clock.now = datetime(2026, 11, 15, 13, 5, tzinfo=UTC)  # the clients read this clock too
+    first = json.loads(current_body)
+    first[LIST][0]["Wartość"] = None
+    ingest_current(
+        client=make_client(ok(json.dumps(first))), store=store, sensor_ids=[401], clock=clock
+    )
+
+    second = json.loads(current_body)
+    second[LIST][1]["Wartość"] = second[LIST][1]["Wartość"] + 1.0
+    clock.advance(hours=1)
+    ingest_current(
+        client=make_client(ok(json.dumps(second))), store=store, sensor_ids=[401], clock=clock
+    )
+
+    clock.now = datetime(2026, 10, 26, 3, 0, tzinfo=UTC)
+    recheck_archival(
+        client=make_client(ok(ARCHIVAL_BODY)), store=store, sensor_ids=[401], clock=clock
+    )
+
+    guess = first[LIST][2] | {"Data": "2026-10-25 02:00:00", "Wartość": 99.0}
+    october = {**json.loads(current_body), LIST: [guess]}
+    clock.now = datetime(2026, 10, 26, 5, 35, tzinfo=UTC)
+    ingest_current(
+        client=make_client(ok(json.dumps(october))), store=store, sensor_ids=[401], clock=clock
+    )
+
+
+@pytest.mark.dbt
+@needs_dbt
+def test_end_to_end_dst_late_fill_and_correction(
+    make_client: Callable[[Handler], GiosClient],
+    store: LocalBronzeStore,
+    warehouse: DuckDBWarehouse,
+    clock: FakeClock,
+    current_body: str,
+    tmp_path: Path,
+) -> None:
+    build_history(make_client, store, clock, current_body)
+    load_range(store=store, sink=warehouse, since=date(2026, 10, 1), until=date(2026, 11, 30))
+    run_dbt(warehouse, tmp_path)
+
+    assert count(warehouse) == 5 + 5 + 1 + 11
+    assert count(warehouse, FACT) == 5 + 11  # the flagged 02:00 lost to the archival row
+
+    night = rows(
+        warehouse,
+        f"""select measured_at_utc, value, source_endpoint, local_time_issue from {FACT}
+                where measured_at_utc in ('2026-10-25 00:00:00+00', '2026-10-25 01:00:00+00')
+                order by 1""",
+    )
+    assert [(r[1], r[2], r[3]) for r in night] == [
+        (30.9, "archival", None),  # the first 02:00 (CEST): not 99.0, the guess
+        (32.7, "archival", None),  # the second 02:00 (CET): an hour no engine kept before
+    ]
+
+    changes = rows(
+        warehouse,
+        "select change_kind, previous_value, new_value from air_gold.mart_value_changes order by 1",
+    )
+    assert [c[0] for c in changes] == ["correction", "late_fill"]
+    # 'late_fill' tuple -> previous_value = None
+    assert changes[1][1] is None
+
+    summary = rows(
+        warehouse,
+        "select seen_twice_with_value, corrected, first_seen_early, late_filled_early,"
+        " correction_rate, late_fill_rate, oldest_correction_h"
+        " from air_gold.mart_correction_summary",
+    )
+    # The corrected hour (12:00 UTC) changes in the 14:05 fetch: 2 hours after it
+    assert summary == [(4, 1, 1, 1, 0.25, 1.0, 2)]
+
+
+@pytest.mark.dbt
+@needs_dbt
+def test_replaying_bronze_rebuilds_identical_tables(
+    make_client: Callable[[Handler], GiosClient],
+    store: LocalBronzeStore,
+    warehouse: DuckDBWarehouse,
+    clock: FakeClock,
+    current_body: str,
+    tmp_path: Path,
+) -> None:
+    """The phase 2 exit test: rerunning any day, or everything, gives identical tables"""
+    build_history(make_client, store, clock, current_body)
+    fact_sql = f"select * from {FACT} order by sensor_id, measured_at_utc"
+
+    def rebuild(name: str, *, twice: bool = False) -> list[tuple[object, ...]]:
+        wh = DuckDBWarehouse(
+            tmp_path / f"{name}.duckdb", raw_schema="air_raw", gold_schema="air_gold"
+        )
+        for _ in range(2 if twice else 1):
+            load_range(store=store, sink=wh, since=date(2026, 10, 1), until=date(2026, 11, 30))
+            run_dbt(warehouse, tmp_path / name)
+        return rows(wh, fact_sql)
+
+    once = rebuild("once")
+    assert rebuild("twice", twice=True) == once  # a rerun on top of itself changes nothing
+    assert rebuild("fresh") == once  # a rebuild from bronze alone gives the same answer

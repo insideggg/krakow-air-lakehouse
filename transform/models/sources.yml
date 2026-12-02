@@ -22,9 +22,9 @@ sources:
             data_tests:
               - accepted_values:
                   arguments:
-                    value: ["current", "archival"]
+                    values: ["current", "archival"]
           - name: local_time_issue
             data_tests:
               - accepted_values:
                   arguments:
-                    value: ["ambiguous", "nonexistent"]
+                    values: ["ambiguous", "nonexistent"]

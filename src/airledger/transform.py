@@ -26,9 +26,10 @@ def dbt_executable() -> str:
     return on_path
 
 
-def run_dbt_build(*, project_dir: Path, target: str) -> None:
+def run_dbt_build(*, project_dir: Path, target: str, select: str | None = None) -> None:
+    """`select` narrows the build, e.g. "tag:hourly"; None builds every model and test."""
     command = [
-        "dbt",
+        dbt_executable(),
         "build",
         "--project-dir",
         str(project_dir),
@@ -36,6 +37,7 @@ def run_dbt_build(*, project_dir: Path, target: str) -> None:
         str(project_dir),
         "--target",
         target,
+        *(["--select", select] if select else []),
     ]
-    log.info("dbt build starting", target=target)
+    log.info("dbt build starting", target=target, select=select)
     subprocess.run(command, check=True)  # non-zero exit raises CalledProcessError

@@ -36,3 +36,37 @@
 3. dbt test failed
    - Cause: [not null] instead of [not_null] in `transform/model/sources.yml`
    - Fix: correct typo
+
+# Phase 2: Ingest Extended
+1. Shifting backfill chunk boundaries prevent archival jobs from ever completing - for cli.py (_run_archival) and config.py
+   - Cause: _run_archival computes start and end dynamically using today (today - timedelta(days=1)), causing chunk edges aligned to end to shift forward by one day on every subsequent run. Because the backfill plan is not persisted and relies strictly on matching marker_key values stored in the checkpoint store (store.list_keys(CHECKPOINT_PREFIX)), changing the date boundaries invalidates all previously saved markers on the next day. As a result, cross-day resumes restart from the newest chunks and never finish fetching older history. 
+   - Fix: Replace dynamic backfill_days with explicit, fixed backfill_start and backfill_end dates in configuration and enforce their presence at runtime, e.g.:
+
+```
+# config.py
+backfill_start: date | None = None  # set both: the plan must be identical on every run
+backfill_end: date | None = None    # the day live collection began (collector: 2026-11-15)
+```
+```
+# cli.py (_run_archival)
+if settings.backfill_start is None or settings.backfill_end is None:
+    raise SystemExit("set AIRLEDGER_BACKFILL_START and AIRLEDGER_BACKFILL_END")
+chunks = plan_chunks(
+    sensor_ids,
+    start=settings.backfill_start,
+    end=settings.backfill_end,
+    chunk_days=settings.backfill_chunk_days,
+)
+```
+```
+# deploy/pipeline.env.yaml
+AIRLEDGER_BACKFILL_START: "2025-11-29"
+AIRLEDGER_BACKFILL_END: "2026-11-15"
+```
+```
+# tests/test_archival.py
+def test_the_plan_is_the_same_on_every_run() -> None:
+    a = plan_chunks([1, 2], start=date(2026, 1, 1), end=date(2026, 11, 15), chunk_days=20)
+    b = plan_chunks([1, 2], start=date(2026, 1, 1), end=date(2026, 11, 15), chunk_days=20)
+    assert [c.marker_key for c in a] == [c.marker_key for c in b]
+```

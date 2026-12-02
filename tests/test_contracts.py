@@ -3,7 +3,8 @@ from datetime import datetime
 
 import pytest
 
-from airledger.contracts import ContractViolation, parse_current_page
+from airledger.contracts import ContractViolation, parse_current_page, parse_page
+from tests.conftest import FIXTURES
 
 
 def test_real_response_matches_the_contract(current_body: str) -> None:
@@ -83,3 +84,28 @@ def test_unknown_field_is_reported_not_fatal(current_body: str) -> None:
 def test_missing_list_key_fails() -> None:
     with pytest.raises(ContractViolation):
         parse_current_page('{"totalPages": 1}')
+
+
+def test_archival_response_has_its_own_list_key_and_station_name() -> None:
+    body = json.loads((FIXTURES / "archival_dst_2026_10_25.json").read_text(encoding="utf-8"))[
+        "body"
+    ]
+    page = parse_page(body, "archival")
+    assert len(page.readings) == 11
+    first = page.readings[0]
+    assert first.measured_at_local == datetime(2026, 10, 24, 20, 0)  # noqa: DTZ001
+    assert first.station_name  # type: ignore[attr-defined]
+    with pytest.raises(ContractViolation):
+        parse_page(body, "current")  # the archival body does not carry the current list keys
+
+
+def test_unknown_sensor_is_a_null_list_not_an_error() -> None:
+    body = (FIXTURES / "current_unknown_sensor.json").read_text(encoding="utf-8")
+    page = parse_page(body, "current")
+    assert page.readings == []
+    assert page.list_was_null is True
+
+
+def test_an_endpoint_without_a_contract_is_refused(current_body: str) -> None:
+    with pytest.raises(ContractViolation, match="metadata"):
+        parse_page(current_body, "metadata")

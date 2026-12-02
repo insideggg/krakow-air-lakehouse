@@ -12,7 +12,7 @@ with fetches as (
         measured_at_utc,
         value,
         source_endpoint,
-        featched_at,
+        fetched_at,
         bronze_uri
     from {{ source('air_raw', 'gios_measurements_landed_v2') }}
     where local_time_issue is null
@@ -27,7 +27,7 @@ sequenced as (
         lag(value) over w as previous_value,
         lag(fetched_at) over w as previous_fetched_at
     from fetches
-    window w as (partition by sensor_id, measured_at_utc order by featched_at, bronze_uri)
+    window w as (partition by sensor_id, measured_at_utc order by fetched_at, bronze_uri)
 
 )
 
@@ -36,7 +36,7 @@ select
     case
         when nth_seen = 1 then 'first_seen'
         when previous_value is null and value is not null then 'late_fill'
-        when previos_value is not null and value is null then 'retraction'
+        when previous_value is not null and value is null then 'retraction'
         when previous_value != value then 'correction'
         else 'unchanged'
     end as change_kind
