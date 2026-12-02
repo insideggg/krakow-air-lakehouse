@@ -2,7 +2,7 @@
 
 import json
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -10,6 +10,7 @@ import httpx
 import structlog
 
 from airledger.clock import Clock, utc_now
+from airledger.ratelimit import MinIntervalLimiter
 
 log = structlog.stdlib.get_logger(__name__)
 
@@ -40,6 +41,7 @@ class GiosClient:
         backoffs_s: float = 1.0,
         sleep: Callable[[float], None] = time.sleep,
         clock: Clock = utc_now,
+        limiter: MinIntervalLimiter | None = None,
     ) -> None:
         self._http = http
         self._page_size = page_size
@@ -47,12 +49,15 @@ class GiosClient:
         self._backoffs_s = backoffs_s
         self._sleep = sleep
         self._clock = clock
+        self._limiter = limiter
 
-    def fetch_pages(self, path: str) -> Iterator[Page]:
+    def fetch_pages(
+        self, path: str, params: Mapping[str, str | int] | None = None
+    ) -> Iterator[Page]:
         """Yield every page of one resource. A non-200 page is yielded, then paging stops"""
         number = 0
         while True:
-            response = self._get(path, number)
+            response = self._get(path, number, params or {})
             yield Page(
                 url=str(response.request.url),
                 page=number,
@@ -64,9 +69,11 @@ class GiosClient:
                 return
             number += 1
 
-    def _get(self, path: str, page: int) -> httpx.Response:
-        params = {"page": page, "size": self._page_size}
+    def _get(self, path: str, page: int, extra: Mapping[str, str | int]) -> httpx.Response:
+        params = {**extra, "page": page, "size": self._page_size}
         for attempt in range(1, self._max_attempts + 1):
+            if self._limiter is not None:
+                self._limiter.acquire()  # every attempt counts, retries included
             try:
                 response = self._http.get(path, params=params)
             except httpx.TransportError as exc:

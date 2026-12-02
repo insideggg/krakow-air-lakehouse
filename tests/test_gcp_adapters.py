@@ -10,11 +10,12 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from google.api_core.exceptions import BadRequest, Conflict, PreconditionFailed
 from google.cloud import bigquery
 
 from airledger.bronze import GcsBronzeStore
 from airledger.records import LandingRow
-from airledger.warehouse.bigquery_wh import LANDING_SCHEMA, BigQueryWarehouse
+from airledger.warehouse.bigquery_wh import LANDING_SCHEMA, BigQueryWarehouse, landing_job_id
 
 
 class FakeBlob:
@@ -26,7 +27,9 @@ class FakeBlob:
     ) -> None:
         assert if_generation_match == 0, "bronze writes must be create-only"
         if self.name in self._bucket.objects:
-            raise FileExistsError(self.name)  # the real client raises PreconditionFailed (412)
+            raise PreconditionFailed(
+                "412: the object exists"
+            )  # the real client raises PreconditionFailed (412)
         self._bucket.objects[self.name] = data
 
     def download_as_bytes(self) -> bytes:
@@ -58,10 +61,17 @@ def test_gcs_store_round_trip_and_prefix_handling() -> None:
 
 
 class FakeJob:
-    def __init__(self, rows: list[dict[str, Any]] | None = None, output_rows: int = 0) -> None:
-        self._rows, self.output_rows = rows or [], output_rows
+    def __init__(
+        self,
+        rows: list[dict[str, Any]] | None = None,
+        output_rows: int = 0,
+        error: Exception | None = None,
+    ) -> None:
+        self._rows, self.output_rows, self._error = rows or [], output_rows, error
 
     def result(self) -> list[dict[str, Any]]:
+        if self._error is not None:
+            raise self._error
         return self._rows
 
 
@@ -71,6 +81,8 @@ class FakeBigQuery:
     def __init__(self) -> None:
         self.calls: list[SimpleNamespace] = []
         self.query_rows: list[dict[str, Any]] = []
+        self.jobs: dict[str, FakeJob] = {}  # job ids are unique per project, as in BigQuery
+        self.fail_next_load = False
 
     def create_table(self, table: bigquery.Table, exists_ok: bool) -> None:
         self.calls.append(SimpleNamespace(kind="create_table", table=table, exists_ok=exists_ok))
@@ -80,12 +92,26 @@ class FakeBigQuery:
         return FakeJob(self.query_rows)
 
     def load_table_from_json(
-        self, rows: list[dict[str, Any]], destination: str, job_config: bigquery.LoadJobConfig
+        self,
+        rows: list[dict[str, Any]],
+        destination: str,
+        job_config: bigquery.LoadJobConfig,
+        job_id: str,
     ) -> FakeJob:
+        if job_id in self.jobs:
+            raise Conflict(f"409: Already Exists: Job {job_id}")
         self.calls.append(
-            SimpleNamespace(kind="load", rows=rows, destination=destination, config=job_config)
+            SimpleNamespace(
+                kind="load", rows=rows, destination=destination, config=job_config, job_id=job_id
+            )
         )
-        return FakeJob(output_rows=len(rows))
+        error = BadRequest("400: load failed") if self.fail_next_load else None
+        self.fail_next_load = False
+        self.jobs[job_id] = FakeJob(output_rows=len(rows), error=error)
+        return self.jobs[job_id]
+
+    def get_job(self, job_id: str) -> FakeJob:
+        return self.jobs[job_id]
 
 
 @pytest.fixture
@@ -107,6 +133,8 @@ ROW = LandingRow(
     sensor_id=401,
     sensor_code="MpKrakAlKras-PM10-1g",
     measured_at_local=datetime(2026, 11, 16, 10, 0),  # noqa: DTZ001 - naive by contract
+    measured_at_utc=datetime(2026, 11, 16, 9, 0, tzinfo=UTC),
+    local_time_issue=None,
     value=None,
     source_endpoint="current",
     fetched_at=datetime(2026, 11, 16, 10, 5, tzinfo=UTC),
@@ -124,11 +152,11 @@ def test_landing_table_is_partitioned_by_fetch_date(
     assert call.exists_ok is True
     assert call.table.time_partitioning.field == "fetch_date"
     assert call.table.time_partitioning.expiration_ms is None  # no deletes before Phase 3
-    assert str(call.table.reference) == "demo-project.air_raw.gios_measurements_landed"
+    assert str(call.table.reference) == "demo-project.air_raw.gios_measurements_landed_v2"
 
 
 def test_append_uses_an_append_only_load_job(bq: BigQueryWarehouse, fake_bq: FakeBigQuery) -> None:
-    assert bq.append_landing([ROW]) == 1
+    assert bq.append_landing(ROW.bronze_uri, [ROW]) == 1
     call = fake_bq.calls[0]
     assert call.kind == "load"
     assert call.config.write_disposition == "WRITE_APPEND"
@@ -136,11 +164,41 @@ def test_append_uses_an_append_only_load_job(bq: BigQueryWarehouse, fake_bq: Fak
     assert set(call.rows[0]) == {field.name for field in LANDING_SCHEMA}
     assert call.rows[0]["measured_at_local"] == "2026-11-16 10:00:00"
     assert call.rows[0]["fetched_at"] == "2026-11-16T10:05:00+00:00"
+    assert call.rows[0]["measured_at_utc"] == "2026-11-16T09:00:00+00:00"
     assert call.rows[0]["value"] is None
 
 
+def test_the_same_object_gets_the_same_job_id_and_loads_once(
+    bq: BigQueryWarehouse, fake_bq: FakeBigQuery
+) -> None:
+    assert bq.append_landing(ROW.bronze_uri, [ROW]) == 1
+    # A second run, or a concurrent one, loading the same object: BigQuery answers 409
+    assert bq.append_landing(ROW.bronze_uri, [ROW]) == 0
+    loads = [c for c in fake_bq.calls if c.kind == "load"]
+    assert len(loads) == 1
+    table = "demo-project.air_raw.gios_measurements_landed_v2"
+    assert loads[0].job_id == landing_job_id(table, ROW.bronze_uri, attempt=1)
+
+
+def test_a_failed_load_is_retried_under_the_next_deterministic_id(
+    bq: BigQueryWarehouse, fake_bq: FakeBigQuery
+) -> None:
+    fake_bq.fail_next_load = True
+    with pytest.raises(BadRequest):
+        bq.append_landing(ROW.bronze_uri, [ROW])  # attempt 1 fails and keeps its id
+    assert bq.append_landing(ROW.bronze_uri, [ROW]) == 1  # the next run uses attempt 2
+    assert bq.append_landing(ROW.bronze_uri, [ROW]) == 0  # and after that, nothing
+    ids = [c.job_id for c in fake_bq.calls if c.kind == "load"]
+    assert [i[-3:] for i in ids] == ["_a1", "_a2"]
+
+
+def test_rows_from_another_object_are_refused(bq: BigQueryWarehouse) -> None:
+    with pytest.raises(ValueError, match="bronze object"):
+        bq.append_landing("gs://air-bronze/other", [ROW])
+
+
 def test_empty_append_makes_no_job(bq: BigQueryWarehouse, fake_bq: FakeBigQuery) -> None:
-    assert bq.append_landing([]) == 0
+    assert bq.append_landing(ROW.bronze_uri, []) == 0
     assert fake_bq.calls == []
 
 

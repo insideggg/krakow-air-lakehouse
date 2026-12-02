@@ -12,7 +12,9 @@ from typing import Protocol
 
 from airledger.records import LandingRow, Reading
 
-LANDING_TABLE = "gios_measurements_landed"
+# v2 (Phase 2, ADR-004) adds measured_at_utc and local_time_issue. A new name, not an
+# ALTER: v2 is filled by replaying bronze, and v1 stays readable until v2 is proven
+LANDING_TABLE = "gios_measurements_landed_v2"
 FACT_TABLE = "fct_measurement_hourly"
 
 
@@ -21,8 +23,11 @@ class LandingSink(Protocol):
 
     def loaded_bronze_uris(self, fetch_date: date) -> set[str]: ...
 
-    def append_landing(self, rows: Sequence[LandingRow]) -> int:
-        """Append rows automatically and return how many have been written"""
+    def append_landing(self, bronze_uri: str, rows: Sequence[LandingRow]) -> int:
+        """Append the rows of one bronze object, atomically and at most once.
+
+        Returns how many rows were written: 0 if this object was already loaded,
+        even by a concurrent run."""
         ...
 
 

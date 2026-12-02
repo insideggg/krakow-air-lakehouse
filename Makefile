@@ -2,12 +2,11 @@
 SHELL := /bin/bash
 
 PROJECT ?= $(shell gcloud config get-value project 2>/dev/null)
-REGION ?= europe-central2
-REGISTRY := $(REGION)-docker.pkg.dev/$(PROJECT)/airledger
-TAG     := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
+REGION  ?= europe-central2
+SHA     := $(shell git rev-parse --short HEAD 2>/dev/null)
 DBT     := uv run dbt
 
-.PHONY: help sync lint lint-fix lint-format-fix type test dbt-parse-prod verify pipeline app images push deploy run-job
+.PHONY: help sync lint lint-fix lint-format-fix type test dbt-parse-prod verify pipeline app run-job run-archival
 
 help:   ## list target
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -43,28 +42,12 @@ pipeline: ## local run: real API -> data/bronze (Extract) -> DuckDB (Load) -> db
 app: ## local Streamlit on http://localhost:8501
 	uv run streamlit run app/streamlit_app.py
 
-images:
-	docker build --target pipeline -t $(REGISTRY)/pipeline:$(TAG) .
-	docker build --target app -t $(REGISTRY)/app:$(TAG) .
-
-push: images ## push both images to Artifact Registry
-	docker push $(REGISTRY)/pipeline:$(TAG)
-	docker push $(REGISTRY)/app:$(TAG)
-
-deploy: push
-	gcloud run jobs deploy airledger-pipeline \
-	  --project $(PROJECT) --region $(REGION) \
-	  --image $(REGISTRY)/pipeline:$(TAG) \
-	  --service-account airledger-pipeline@$(PROJECT).iam.gserviceaccount.com \
-	  --env-vars-file deploy/pipeline.env.yaml \
-	  --memory 1Gi --cpu 1 --max-retries 1 --task-timeout 600s
-	gcloud run deploy airledger-app \
-	  --project $(PROJECT) --region $(REGION) \
-	  --image $(REGISTRY)/app:$(TAG) \
-	  --service-account airledger-app@$(PROJECT).iam.gserviceaccount.com \
-	  --env-vars-file deploy/app.env.yaml \
-	  --memory 1Gi --cpu 1 --min-instances 0 --max-instances 2 \
-	  --session-affinity --allow-unauthenticated
+deploy: ## break-glass only: CI deploys every merge to main with the same script
+	@[[ -z "$$(git status --porcelain)" ]] || { echo "commit first: a deploy must name a commit"; exit 1; }
+	PROJECT=$(PROJECT) REGION=$(REGION) deploy/deploy.sh $(SHA)
 
 run-job: ## execute the hosted pipeline once and wait for result
 	gcloud run jobs execute airledger-pipeline --project $(PROJECT) --region $(REGION) --wait
+
+run-archival:
+	gcloud run jobs execute airledger-archival --project $(PROJECT) --region $(REGION) --wait

@@ -2,15 +2,29 @@ version: 2
 
 sources:
   - name: air_raw
-    schema: air_raw
+    schema: "{{ env_var('AIRLEDGER_RAW_DATASET', 'air_raw') }}"
     description: Append-only landing zone written by `airledger load`.
     tables:
-      - name: gios_measurements_landed
-        description: "Grain: one row per sensor, measured hour and fetch."
+      - name: gios_measurements_landed_v2
+        description: >
+          Grain: one row per sensor, measured hour and fetch. v2 (ADR-004) carries
+          measured_at_utc, converted in Python, and local_time_issue.
         columns:
           - name: sensor_id
             data_tests: [not_null]
-          - name: measured_at_local
+          - name: measured_at_utc
             data_tests: [not_null]
           - name: fetched_at
             data_tests: [not_null]
+          - name: bronze_uri
+            data_tests: [not_null]
+          - name: source_endpoint
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: ["current", "archival"]
+          - name: local_time_issue
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: ["ambiguous", "nonexistent"]
