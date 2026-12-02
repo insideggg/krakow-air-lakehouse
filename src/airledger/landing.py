@@ -9,10 +9,9 @@ from datetime import date, timedelta
 
 import structlog
 
-from airledger.bronze import BronzeStore
+from airledger.bronze import BronzeStore, bronze_prefix
 from airledger.contracts import parse_page
 from airledger.envelope import Envelope
-from airledger.ingest import bronze_prefix
 from airledger.records import LandingRow
 from airledger.timezones import to_utc
 from airledger.warehouse.base import LandingSink

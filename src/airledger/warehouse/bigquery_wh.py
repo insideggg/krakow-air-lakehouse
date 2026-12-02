@@ -101,7 +101,7 @@ class BigQueryWarehouse:
                 return 0
             job.result()  # wait, raises if job failed; the next run retries with the next id
             return int(job.output_rows or 0)
-        return RuntimeError(f"{MAX_LOAD_ATTEMPTS} load attempts for {bronze_uri} all failed!")
+        raise RuntimeError(f"{MAX_LOAD_ATTEMPTS} load attempts for {bronze_uri} all failed!")
 
     def latest_readings(self, sensor_id: int, since: datetime) -> list[Reading]:
         sql = f"""

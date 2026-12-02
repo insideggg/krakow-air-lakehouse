@@ -80,7 +80,9 @@ class CurrentPage(Page):
 
 
 class ArchivalPage(Page):
-    raw_readings: list[ArchivalReading] | None = Field(alias="Lista archiwalnych wyników pomiarów")
+    raw_readings: list[ArchivalReading] | None = Field(  # type: ignore[assignment]
+        alias="Lista archiwalnych wyników pomiarów"
+    )
 
 
 _PAGE_BY_ENDPOINT: dict[str, type[Page]] = {"current": CurrentPage, "archival": ArchivalPage}

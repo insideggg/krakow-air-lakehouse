@@ -65,4 +65,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["dbt: runs a real dbt build on DuckDB (slower)"]
+markers = [
+    "dbt: runs a real dbt build on DuckDB (slower)",
+    "bigquery: hits real BigQuery"
+]

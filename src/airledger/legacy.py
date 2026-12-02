@@ -59,7 +59,7 @@ def _read_records(path: Path) -> Iterator[dict[str, object]]:
 def legacy_files(root: Path) -> list[Path]:
     """Response files only. `_run.ndjson` is the collector's run log, not responses"""
     found = [*root.rglob("*.ndjson"), *root.rglob("*.ndjson.gz"), *root.rglob("*.json")]
-    return sorted(p for p in found if p.is_file() and not p.name.startwith("_"))
+    return sorted(p for p in found if p.is_file() and not p.name.startswith("_"))
 
 
 def to_envelopes(path: Path) -> list[Envelope]:

@@ -1,5 +1,6 @@
 import gzip
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -37,7 +38,8 @@ def test_a_legacy_file_becomes_v2_envelopes(tmp_path: Path) -> None:
     [envelope] = to_envelopes(write_legacy(tmp_path))  # the metadata record is skipped
     assert envelope.sensor_id == 2750  # recovery from the url
     assert envelope.run_id == "legacy-2026-11-15-163503"
-    assert envelope.fetched_at == "2026-11-15T16:35:03+00:00"  # stored as UTC
+    assert envelope.fetched_at == datetime(2026, 11, 15, 16, 35, 3, tzinfo=UTC)  # stored as UTC
+    assert envelope.fetched_at.utcoffset() == timedelta(0)
     assert envelope.schema_version == 2
 
 

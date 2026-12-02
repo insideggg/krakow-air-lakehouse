@@ -19,8 +19,7 @@ from airledger.gios import GiosClient
 from airledger.ingest import ingest_current, recheck_archival
 from airledger.landing import load_fetch_date, load_range, parse_envelope
 from airledger.warehouse.duckdb_wh import DuckDBWarehouse
-from conftest import FIXTURES
-from tests.conftest import DBT, FakeClock, Handler, needs_dbt
+from tests.conftest import DBT, FIXTURES, FakeClock, Handler, needs_dbt
 
 REPO = Path(__file__).parents[1]
 LANDING = "air_raw.gios_measurements_landed_v2"
@@ -197,7 +196,7 @@ def test_rows_carry_utc_from_the_loader(
 
 # --- end to end: bronze -> landing -> dbt, on the nights that break pipelines
 
-ARCHIVAL_BODY = (FIXTURES / "archival_dst_2026_10_25.json").read_text(encoding="utf-8")
+ARCHIVAL_BODY = json.loads((FIXTURES / "archival_dst_2026_10_25.json").read_text(encoding="utf-8"))["body"]  # fmt: skip
 LIST = "Lista danych pomiarowych"
 
 
@@ -219,7 +218,7 @@ def run_dbt(warehouse: DuckDBWarehouse, tmp_path: Path) -> None:
 
 def rows(warehouse: DuckDBWarehouse, sql: str) -> list[tuple[object, ...]]:
     with duckdb.connect(str(warehouse._path), read_only=True) as con:
-        con.execute("set timezone = 'UTC")
+        con.execute("set timezone = 'UTC'")
         return con.execute(sql).fetchall()
 
 
@@ -331,7 +330,7 @@ def test_replaying_bronze_rebuilds_identical_tables(
         )
         for _ in range(2 if twice else 1):
             load_range(store=store, sink=wh, since=date(2026, 10, 1), until=date(2026, 11, 30))
-            run_dbt(warehouse, tmp_path / name)
+            run_dbt(wh, tmp_path / name)
         return rows(wh, fact_sql)
 
     once = rebuild("once")

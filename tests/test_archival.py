@@ -13,8 +13,8 @@ from airledger.bronze import LocalBronzeStore
 from airledger.envelope import Envelope
 from airledger.gios import GiosClient
 from airledger.ratelimit import MinIntervalLimiter
-from conftest import FIXTURES, FakeClock, Handler
-from test_ratelimit import FakeTime
+from tests.conftest import FIXTURES, FakeClock, Handler
+from tests.test_ratelimit import FakeTime
 
 ARCHIVAL_BODY = (FIXTURES / "archival_dst_2026_10_25.json").read_text(encoding="utf-8")
 
@@ -30,7 +30,7 @@ def markers(store: LocalBronzeStore) -> list[str]:
 def test_plan_is_newest_first_aligned_to_the_end_covers_every_day() -> None:
     # chunk_days = 20 -> covers 480 records (~1 API page)
     # start, end inclusive
-    chunks = plan_chunks([1, 2], start=date(2029, 9, 1), end=date(2026, 10, 31), chunk_days=20)
+    chunks = plan_chunks([1, 2], start=date(2026, 9, 1), end=date(2026, 10, 31), chunk_days=20)
     assert chunks[:2] == [
         Chunk(1, date(2026, 10, 12), date(2026, 10, 31)),
         Chunk(2, date(2026, 10, 12), date(2026, 10, 31)),
