@@ -61,7 +61,7 @@ def test_loads_once_and_builds_the_same_fact_as_duckdb() -> None:
     wh = BigQueryWarehouse(client, raw_dataset=raw, gold_dataset=gold, max_bytes_billed=10**9)
     wh.ensure_landing_table()
 
-    archival = (FIXTURES / "archival_dst_2026_10_25.json").read_text(encoding="utf-8")
+    archival = json.loads((FIXTURES / "archival_dst_2026_10_25.json").read_text(encoding="utf-8"))["body"]  # fmt: skip
     guess = {
         "Lista danych pomiarowych": [
             {"Kod stanowiska": "ci", "Data": "2026-10-25 02:00:00", "Wartość": 99.0}
