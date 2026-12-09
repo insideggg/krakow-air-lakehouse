@@ -29,8 +29,13 @@ class Settings(BaseSettings):
     backfill_chunk_days: int = 20  # 20 * 24 = 480 rows: one page at page_size 500
     backfill_budget_s: float = 2100.0  # 35 min: the re-check takes ~15min of the 1h timeout
     recheck_day_number: int = 3
-    # Passed verbatim as filter[kod-stacji] to the metadata endpoints
-    station_filter: str = "MpKrak"
+    # Passed verbatim as filter[kod-stacji] to the metadata endpoints. EXACT station codes,
+    # comma-separated: the filter is not a prefix match. "MpKrak" matched nothing, and every
+    # nightly snapshot until 9 Dec 2026 was an empty list with status 200
+    station_filter: str = (
+        "MpKrakAlKras,MpKrakBujaka,MpKrakBulwar,MpKrakZloRog,MpKrakOsPias,"
+        "MpKrakWadow,MpKrakSwoszo,MpKrakKamien,MpKrakPollan"
+    )
 
     # Bronze: a local folder, or gs://bucket/prefix
     bronze_root: str = "data/bronze"
