@@ -74,8 +74,8 @@ def test_loads_once_and_builds_the_same_fact_as_duckdb() -> None:
     ]
     for uri, env in objects:
         rows = parse_envelope(env, bronze_uri=uri, fetch_date=date(2026, 10, 26))
-        assert wh.append_landing(uri, rows) == len(rows)
-        assert wh.append_landing(uri, rows) == 0  # BigQuery itself answered 409 Conflict
+        assert wh.append_rows(uri, rows) == len(rows)
+        assert wh.append_rows(uri, rows) == 0  # BigQuery itself answered 409 Conflict
 
     transform = REPO / "transform"
     subprocess.run(

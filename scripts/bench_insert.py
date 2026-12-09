@@ -14,6 +14,7 @@ from pathlib import Path
 import duckdb
 
 from airledger.records import LandingRow
+from airledger.warehouse.base import LANDING
 from airledger.warehouse.duckdb_wh import DuckDBWarehouse
 
 ROWS = [
@@ -38,7 +39,7 @@ def best_of(runs: int, fn: Callable[[str, DuckDBWarehouse], None]) -> float:
     for _ in range(runs):
         with tempfile.TemporaryDirectory() as tmp:
             wh = DuckDBWarehouse(Path(tmp) / "b.duckdb", raw_schema="air_raw", gold_schema="g")
-            wh.ensure_landing_table()
+            wh.ensure_table(LANDING)
             start = time.perf_counter()
             fn(bronze_uri, wh)
             times.append(time.perf_counter() - start)
@@ -49,13 +50,13 @@ def row_by_row(bronze_uri: str, wh: DuckDBWarehouse) -> None:
     values = [tuple(r.as_json().values()) for r in ROWS]
     with duckdb.connect(str(wh._path)) as con:
         con.executemany(
-            "insert into air_raw.gios_measurements_landed values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            f"insert into air_raw.{LANDING.name} values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             values,
         )
 
 
 def bulk(bronze_uri: str, wh: DuckDBWarehouse) -> None:
-    wh.append_landing(bronze_uri, ROWS)
+    wh.append_rows(LANDING, bronze_uri, ROWS)
 
 
 if __name__ == "__main__":

@@ -42,6 +42,96 @@ class LandingRow:
         }
 
 
+def _iso(value: date | None) -> str | None:
+    return value.isoformat() if value else None
+
+
+@dataclass(frozen=True, slots=True)
+class Provenance:
+    """Where and when a raw row came from. Every raw table carries these four columns"""
+
+    fetched_at: datetime  # timezone-aware UTC
+    fetch_date: date
+    run_id: str
+    bronze_uri: str
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "fetched_at": self.fetched_at.isoformat(),
+            "fetch_date": self.fetch_date.isoformat(),
+            "run_id": self.run_id,
+            "bronze_uri": self.bronze_uri,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class StationSnapshotRow:
+    """Grain: one row per station per metadata snapshot"""
+
+    station_code: str
+    station_name: str
+    old_station_code: str | None
+    station_type: str | None
+    area_type: str | None
+    voivodeship: str | None
+    city: str | None
+    address: str | None
+    latitude: float | None
+    longitude: float | None
+    opened_on: date | None
+    closed_on: date | None
+    provenance: Provenance
+
+    @property
+    def bronze_uri(self) -> str:
+        return self.provenance.bronze_uri
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "station_code": self.station_code,
+            "station_name": self.station_name,
+            "old_station_code": self.old_station_code,
+            "station_type": self.station_type,
+            "area_type": self.area_type,
+            "voivodeship": self.voivodeship,
+            "city": self.city,
+            "address": self.address,
+            "latitude": self.latitude,
+            "longitude": self.longitude,
+            "opened_on": _iso(self.opened_on),
+            "closed_on": _iso(self.closed_on),
+            **self.provenance.as_json(),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class SensorSnapshotRow:
+    """Grain: one row per sensor per metadata snapshot"""
+
+    sensor_code: str
+    station_code: str
+    indicator: str | None
+    averaging_time: str | None
+    opened_on: date | None
+    closed_on: date | None
+    provenance: Provenance
+
+    @property
+    def bronze_uri(self) -> str:
+        return self.provenance.bronze_uri
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "sensor_code": self.sensor_code,
+            "station_code": self.station_code,
+            "indicator": self.indicator,
+            "averaging_time": self.averaging_time,
+            "opened_on": _iso(self.opened_on),
+            "closed_on": _iso(self.closed_on),
+            **self.provenance.as_json(),
+        }
+
+
 # is using as a schema for fact_table (after dbt transform/)
 @dataclass(frozen=True, slots=True)
 class Reading:

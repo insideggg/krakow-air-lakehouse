@@ -98,7 +98,7 @@ def load_fetch_date(
     One object is one atomic append, an object already present in landing is skipped,
     so running this twice change nothing
     """
-    sink.ensure_landing_table()
+    sink.ensure_table()
     already_loaded = sink.loaded_bronze_uris(fetch_date)
     loaded = skipped = rows_loaded = 0
     empty: list[int] = []

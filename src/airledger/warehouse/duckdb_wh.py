@@ -20,58 +20,56 @@ from pathlib import Path
 import duckdb
 
 from airledger.records import LandingRow, Reading
-from airledger.warehouse.base import FACT_TABLE, LANDING_TABLE
+from airledger.warehouse.base import FACT_TABLE, TableSpec
 
-_COLUMNS = {
-    "sensor_id": "bigint not null",
-    "sensor_code": "varchar not null",
-    "measured_at_local": "timestamp not null",
-    "measured_at_utc": "timestamptz not null",
-    "local_time_issue": "varchar",
-    "value": "double",
-    "source_endpoint": "varchar not null",
-    "fetched_at": "timestamptz not null",
-    "fetch_date": "date not null",
-    "run_id": "varchar not null",
-    "bronze_uri": "varchar not null",
-}
+
 # used inside the CREATE TABLE SQL statement
-_DDL_COLUMNS = ", ".join(f"{name} {kind}" for name, kind in _COLUMNS.items())
+def _ddl(spec: TableSpec) -> str:
+    return ", ".join(
+        f"{c.name} {c.duckdb_type}{' not null' if c.required else ''}" for c in spec.columns
+    )
+
+
 # used as the columns argument in DuckDB's read_json() function
-_JSON_COLUMNS = "{" + ", ".join(f"{n}: '{k.split()[0]}'" for n, k in _COLUMNS.items()) + "}"
+def _json_columns(spec: TableSpec) -> str:
+    """read_json's column map: the file is parsed with exactly the table's types."""
+    return "{" + ", ".join(f"{c.name}: '{c.duckdb_type}'" for c in spec.columns) + "}"
 
 
 class DuckDBWarehouse:
     def __init__(self, path: Path, *, raw_schema: str, gold_schema: str) -> None:
         self._path = path
-        self._landing = f"{raw_schema}.{LANDING_TABLE}"
         self._fact = f"{gold_schema}.{FACT_TABLE}"
         self._raw_schema = raw_schema
+
+    def _table(self, spec: TableSpec) -> str:
+        return f"{self._raw_schema}.{spec.name}"
 
     def _connect(self, *, read_only: bool = False) -> duckdb.DuckDBPyConnection:
         if not read_only:
             self._path.parent.mkdir(parents=True, exist_ok=True)
         return duckdb.connect(str(self._path), read_only=read_only)
 
-    def ensure_landing_table(self) -> None:
+    def ensure_table(self, spec: TableSpec) -> None:
         with self._connect() as con:
             con.execute(f"create schema if not exists {self._raw_schema}")
-            con.execute(f"create table if not exists {self._landing} ({_DDL_COLUMNS})")
+            con.execute(f"create table if not exists {self._table(spec)} ({_ddl(spec)})")
 
-    def loaded_bronze_uris(self, fetch_date: date) -> set[str]:
+    def loaded_bronze_uris(self, spec: TableSpec, fetch_date: date) -> set[str]:
         with self._connect() as con:
             rows = con.execute(
-                f"select distinct bronze_uri from {self._landing} where fetch_date = ?",
+                f"select distinct bronze_uri from {self._table(spec)} where fetch_date = ?",
                 [fetch_date],
             ).fetchall()
         # fetchall() returns tuples
         return {row[0] for row in rows}
 
-    def append_landing(self, bronze_uri: str, rows: Sequence[LandingRow]) -> int:
+    def append_rows(self, spec: TableSpec, bronze_uri: str, rows: Sequence[LandingRow]) -> int:
         if not rows:
             return 0
         if any(row.bronze_uri != bronze_uri for row in rows):
             raise ValueError("every row must come from the bronze object being appended")
+        table = self._table(spec)
         # Bulk load from NDJSON, the same shape BigQuery's load job receives.
         # One statement, so the append is atomic. Row-by-row executemany was
         # measured at about 110x slower for 2,880 rows
@@ -84,13 +82,11 @@ class DuckDBWarehouse:
                 # atomicity -> insert rows to landing table + idempotency check `where not exists`
                 result = con.execute(
                     f"""
-                    insert into {self._landing}
+                    insert into {table}
                     select * from read_json(
-                        ?, format = 'newline_delimited', columns = {_JSON_COLUMNS}
+                        ?, format = 'newline_delimited', columns = {_json_columns(spec)}
                     )
-                    where not exists (
-                        select 1 from {self._landing} where bronze_uri = ?
-                    )
+                    where not exists (select 1 from {table} where bronze_uri = ?)
                     """,
                     [str(staged), bronze_uri],
                 ).fetchone()
