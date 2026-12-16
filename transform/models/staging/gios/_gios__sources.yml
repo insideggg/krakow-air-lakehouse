@@ -1,0 +1,50 @@
+version: 2
+
+sources:
+  - name: air_raw
+    # the dataset is configurable so CI can build against its own throwaway datasets
+    schema: "{{ env_var('AIRLEDGER_RAW_DATASET', 'air_raw') }}"
+    description: Raw tables written by `airledger load` (Python). dbt only reads them
+    tables:
+      - name: gios_measurements_landed_v2
+        description: >
+          Grain: one row per sensor, measured hour and fetch. Append-only: every
+          observation is kept, so corrections are a query, not an overwrite (D4).
+        config:
+          loaded_at_field: fetched_at
+          freshness:  # SLO: data at most 2 h behind GIOS (`dbt source freshness`)
+            warn_after: {count: 2, period: hour}
+            error_after: {count: 6, period: hour}
+        columns:
+          - name: sensor_id
+            data_tests: [ not_null ]
+          - name: measured_at_utc
+            data_tests: [ not_null ]
+          - name: fetched_at
+            data_tests: [ not_null ]
+          - name: bronze_uri
+            data_tests: [ not_null ]
+          - name: source_endpoint
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: ["current", "archival"]
+          - name: local_time_issue
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: ["ambiguous", "nonexistent"]
+
+      - name: gios_station_snapshots
+        description: "Grain: one row per station per metadata snapshot (one snapshot day)"
+        columns:
+          - name: station_code
+            data_tests: [ not_null ]
+          - name: station_name
+            data_tests: [ not_null ]
+
+      - name: gios_sensor_snapshots
+        description: "Grain: one row per sensor per metadata snapshot"
+        columns:
+          - name: sensor_code
+            data_tests: [ not_null ]

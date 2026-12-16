@@ -90,6 +90,25 @@ def plan_chunks(
     return chunks
 
 
+def plan_backfill(
+    sensor_ids: Sequence[int], *, start: date, end: date, chunk_days: int, today: date
+) -> list[Chunk]:
+    """The backfill's whole plan, built from fixed settings.
+
+    `start` and `end` come from settings (AIRLEDGER_BACKFILL_START / AIRLEDGER_BACKFILL_END)
+    and are never derived from `today`. A plan that depends on the run date moves every
+    chunk edge, and so every marker key, every night: nothing is ever skipped (found on
+    3 Dec: skipped=0 on every night). `today` is used for one check only: an end day that
+    is not over yet is refused, because its chunk would be marked done while its last
+    hours are still missing, and a chunk with a marker is never fetched again.
+    """
+    if start > end:
+        raise ValueError(f"backfill start {start} is after its end {end}")
+    if end >= today:
+        raise ValueError(f"backfill end {end} must be before today ({today}): that day is not over")
+    return plan_chunks(sensor_ids, start=start, end=end, chunk_days=chunk_days)
+
+
 @dataclass(frozen=True, slots=True)
 class BackfillResult:
     done: int

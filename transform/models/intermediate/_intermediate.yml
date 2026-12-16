@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: int_reading_fetches
+    description: "Grain: one row per sensor, UTC hour and fetch (unflagged rows only)."
+    columns:
+      - name: change_kind
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["first_seen", "late_fill", "retraction", "correction", "unchanged"]
+
+  - name: int_station_versions
+    description: >
+      Grain: one row per station per version (SCD2, derived from daily snapshots).
+      valid_from is inclusive, valid_to exclusive, both dates (snapshots are daily).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [station_code, version_number]

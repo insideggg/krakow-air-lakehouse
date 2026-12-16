@@ -3,10 +3,10 @@ SHELL := /bin/bash
 
 PROJECT ?= $(shell gcloud config get-value project 2>/dev/null)
 REGION  ?= europe-central2
-SHA     := $(shell git rev-parse --short HEAD 2>/dev/null)
+SHA     := $(shell git rev-parse HEAD 2>/dev/null)
 DBT     := uv run dbt
 
-.PHONY: help sync lint lint-fix lint-format-fix type test dbt-parse-prod verify pipeline app run-job run-archival
+.PHONY: help sync lint lint-fix lint-format-fix type test dbt-parse-prod verify pipeline app run-job run-archival docs freshness full-refresh
 
 help:   ## list target
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -51,3 +51,15 @@ run-job: ## execute the hosted pipeline once and wait for result
 
 run-archival:
 	gcloud run jobs execute airledger-archival --project $(PROJECT) --region $(REGION) --wait
+
+docs: ## build the dbt docs site locally on empty raw tables -> transform/target/static_index.html
+	uv run python scripts/empty_warehouse.py data/docs.duckdb
+	AIRLEDGER_DUCKDB_PATH=data/docs.duckdb uv run dbt build --project-dir transform --profiles-dir transform --target dev --quiet
+	AIRLEDGER_DUCKDB_PATH=data/docs.duckdb uv run dbt docs generate --static --project-dir transform --profiles-dir transform --target dev
+	@echo "open transform/target/static_index.html"
+
+freshness: ## is landing within the 2 h SLO? (local DuckDB; prod: AIRLEDGER_DBT_TARGET=prod)
+	uv run dbt source freshness --project-dir transform --profiles-dir transform --target $${AIRLEDGER_DBT_TARGET:-dev}
+
+full-refresh: ## hosted: rebuild the incremental fact from all of landing (after an old replay)
+	gcloud run jobs execute airledger-pipeline --project $(PROJECT) --region $(REGION) --args transform,--full-refresh --wait

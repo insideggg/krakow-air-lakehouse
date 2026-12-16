@@ -14,7 +14,7 @@ with fetches as (
         source_endpoint,
         fetched_at,
         bronze_uri
-    from {{ source('air_raw', 'gios_measurements_landed_v2') }}
+    from {{ ref('stg_gios__measurements') }}
     where local_time_issue is null
 
 ),

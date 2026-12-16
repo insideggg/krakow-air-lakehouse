@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: mart_pm10_daily
+    description: >
+      Grain: one row per PM10 sensor per reporting day (fixed UTC+01:00, hour-start
+      bucketing, which equals the UTC date of the end label). Station attributes as of
+      that day (SCD2 as-of join).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [sensor_id, report_date]
+
+  - name: mart_station_exceedance_days
+    description: >
+      Grain: one row per PM10 sensor (station) per calendar year: valid days and days
+      above the EU daily limit, against the 35 allowed.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [station_code, year]

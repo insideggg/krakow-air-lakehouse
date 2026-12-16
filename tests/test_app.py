@@ -16,7 +16,7 @@ from airledger.gios import GiosClient
 from airledger.ingest import ingest_current
 from airledger.landing import load_fetch_date
 from airledger.warehouse.duckdb_wh import DuckDBWarehouse
-from tests.conftest import FakeClock, Handler
+from tests.conftest import DBT, STRICT, FakeClock, Handler
 
 REPO = Path(__file__).parents[1]
 
@@ -62,7 +62,7 @@ def test_app_renders_chart(
     }
     transform = str(REPO / "transform")
     subprocess.run(
-        ["dbt", "build", "--project-dir", transform, "--profiles-dir", transform],
+        [DBT, *STRICT, "build", "--project-dir", transform, "--profiles-dir", transform],
         check=True,
         env={**os.environ, **env},
         cwd=REPO,

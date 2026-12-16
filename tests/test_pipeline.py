@@ -20,7 +20,7 @@ from airledger.ingest import ingest_current, recheck_archival
 from airledger.landing import load_fetch_date, load_range, parse_envelope
 from airledger.warehouse.base import LANDING
 from airledger.warehouse.duckdb_wh import DuckDBWarehouse
-from tests.conftest import DBT, FIXTURES, FakeClock, Handler, needs_dbt
+from tests.conftest import DBT, FIXTURES, STRICT, FakeClock, Handler, needs_dbt
 
 REPO = Path(__file__).parents[1]
 LANDING_FQN = "air_raw.gios_measurements_landed_v2"
@@ -31,7 +31,7 @@ def ok(body: str) -> Handler:
     return lambda request: httpx.Response(200, text=body)
 
 
-def count(warehouse: DuckDBWarehouse, table: str = LANDING.name) -> int:
+def count(warehouse: DuckDBWarehouse, table: str = LANDING_FQN) -> int:
     with duckdb.connect(str(warehouse._path), read_only=True) as con:
         return int(con.execute(f"select count(*) from {table}").fetchone()[0])  # type: ignore[index]
 
@@ -210,7 +210,7 @@ def run_dbt(warehouse: DuckDBWarehouse, tmp_path: Path) -> None:
     }
     transform = REPO / "transform"
     done = subprocess.run(
-        [DBT, "--warn-error", "build", "--project-dir", str(transform),
+        [DBT, *STRICT, "build", "--project-dir", str(transform),
          "--profiles-dir", str(transform), "--target", "dev"],
         env=env, cwd=REPO, capture_output=True, text=True,
     )  # fmt: skip

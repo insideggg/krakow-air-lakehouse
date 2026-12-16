@@ -7,8 +7,8 @@ from datetime import date, datetime
 from google.api_core.exceptions import Conflict, GoogleAPICallError
 from google.cloud import bigquery
 
-from airledger.records import LandingRow, Reading
-from airledger.warehouse.base import FACT_TABLE, TableSpec
+from airledger.records import Reading
+from airledger.warehouse.base import FACT_TABLE, RawRow, TableSpec
 
 
 def bigquery_schema(spec: TableSpec) -> list[bigquery.SchemaField]:
@@ -71,7 +71,7 @@ class BigQueryWarehouse:
         rows = self._client.query(sql, job_config=self._query_config(params)).result()
         return {row["bronze_uri"] for row in rows}
 
-    def append_rows(self, spec: TableSpec, bronze_uri: str, rows: Sequence[LandingRow]) -> int:
+    def append_rows(self, spec: TableSpec, bronze_uri: str, rows: Sequence[RawRow]) -> int:
         if not rows:
             return 0
         if any(row.bronze_uri != bronze_uri for row in rows):

@@ -19,8 +19,8 @@ from pathlib import Path
 
 import duckdb
 
-from airledger.records import LandingRow, Reading
-from airledger.warehouse.base import FACT_TABLE, TableSpec
+from airledger.records import Reading
+from airledger.warehouse.base import FACT_TABLE, RawRow, TableSpec
 
 
 # used inside the CREATE TABLE SQL statement
@@ -64,7 +64,7 @@ class DuckDBWarehouse:
         # fetchall() returns tuples
         return {row[0] for row in rows}
 
-    def append_rows(self, spec: TableSpec, bronze_uri: str, rows: Sequence[LandingRow]) -> int:
+    def append_rows(self, spec: TableSpec, bronze_uri: str, rows: Sequence[RawRow]) -> int:
         if not rows:
             return 0
         if any(row.bronze_uri != bronze_uri for row in rows):

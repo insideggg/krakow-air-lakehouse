@@ -1,0 +1,8 @@
+version: 2
+
+models:
+  - name: mart_value_changes
+    description: "Grain: one row per change of a published value (sensor, UTC hour, fetch)."
+
+  - name: mart_correction_summary
+    description: "Grain: one row for the whole history: correction and late-fill rates."

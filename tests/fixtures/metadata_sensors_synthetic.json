@@ -1,0 +1,32 @@
+{
+ "Lista metadanych stanowisk pomiarowych": [
+  {
+   "Kod stacji": "MpKrakAlKras",
+   "Kod stanowiska": "MpKrakAlKras-PM10-1g",
+   "Wskaźnik": "pył zawieszony PM10",
+   "Wskaźnik - kod": "PM(a)10",
+   "Czas uśredniania": "1-godzinny",
+   "Data uruchomienia": "01/01/2003",
+   "Data zamknięcia": null
+  },
+  {
+   "Kod stacji": "MpKrakAlKras",
+   "Kod stanowiska": "MpKrakAlKras-NO2-1g",
+   "Wskaźnik": "dwutlenek azotu",
+   "Wskaźnik - kod": "CO2",
+   "Czas uśredniania": "1-godzinny",
+   "Data uruchomienia": "01/01/2003",
+   "Data zamknięcia": null
+  },
+  {
+   "Kod stacji": "MpKrakBujaka",
+   "Kod stanowiska": "MpKrakBujaka-PM2.5-1g",
+   "Wskaźnik": "pył zawieszony PM2.5",
+   "Wskaźnik - kod": "PM2.5",
+   "Czas uśredniania": "1-godzinny",
+   "Data uruchomienia": "03/22/2010",
+   "Data zamknięcia": "12/31/2019"
+  }
+ ],
+ "totalPages": 1
+}

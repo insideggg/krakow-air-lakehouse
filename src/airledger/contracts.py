@@ -202,8 +202,14 @@ def metadata_records(body: str) -> list[dict[str, object]]:
 
 
 def _validate_all[M: (StationMeta, SensorMeta)](model: type[M], body: str, what: str) -> list[M]:
+    records = metadata_records(body)
+    if not records:
+        # We always ask for stations that exist, so an empty page is never the truth: it is
+        # a filter that matched nothing (status 200, totalPages 0). Loading it would make
+        # every station look deleted; failing makes the archival job exit 1 instead
+        raise ContractViolation(f"{what} metadata page is empty: the filter matched nothing")
     try:
-        return [model.model_validate(record) for record in metadata_records(body)]
+        return [model.model_validate(record) for record in records]
     except ValidationError as exc:
         raise ContractViolation(f"{what} metadata broke the contract: {exc}") from exc
 

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, Protocol
 
-from airledger.records import LandingRow, Reading
+from airledger.records import Reading
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +65,7 @@ LANDING = TableSpec(
 
 # Grain: one row per station per metadata snapshot (one snapshot a day)
 STATION_SNAPSHOTS = TableSpec(
-    "gios_stations_snapshots",
+    "gios_station_snapshots",
     (
         Column("station_code", "varchar", "STRING"),
         Column("station_name", "varchar", "STRING"),
@@ -85,7 +85,7 @@ STATION_SNAPSHOTS = TableSpec(
 
 # Grain: one row per sensor per metadata snapshot
 SENSOR_SNAPSHOTS = TableSpec(
-    "gios_sensors_snapshots",
+    "gios_sensor_snapshots",
     (
         Column("sensor_code", "varchar", "STRING"),
         Column("station_code", "varchar", "STRING"),
@@ -115,7 +115,7 @@ class LandingSink(Protocol):
 
     def loaded_bronze_uris(self, spec: TableSpec, fetch_date: date) -> set[str]: ...
 
-    def append_rows(self, spec: TableSpec, bronze_uri: str, rows: Sequence[LandingRow]) -> int:
+    def append_rows(self, spec: TableSpec, bronze_uri: str, rows: Sequence[RawRow]) -> int:
         """Append the rows of one bronze object, atomically and at most once.
 
         Returns how many rows were written: 0 if this object was already loaded,

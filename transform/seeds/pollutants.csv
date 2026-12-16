@@ -1,0 +1,10 @@
+pollutant_code,name_en,name_pl,unit,eu_daily_limit_ug_m3,eu_daily_limit_max_days_per_year
+PM10,Particulate matter PM10,pył zawieszony PM10,µg/m³,50,35
+PM2.5,Particulate matter PM2.5,pył zawieszony PM2.5,µg/m³,,
+NO2,Nitrogen dioxide,dwutlenek azotu,µg/m³,,
+NO,Nitrogen monoxide,tlenek azotu,µg/m³,,
+NOx,Nitrogen oxides,tlenki azotu,µg/m³,,
+O3,Ozone,ozon,µg/m³,,
+SO2,Sulphur dioxide,dwutlenek siarki,µg/m³,125,3
+CO,Carbon monoxide,tlenek węgla,µg/m³,,
+C6H6,Benzene,benzen,µg/m³,,

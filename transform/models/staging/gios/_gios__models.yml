@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: stg_gios__measurements
+    description: >
+      Grain: one row per sensor, measured hour and fetch. Typed view over landing; the
+      only model that names the raw table. Tagged hourly so the hourly build can create
+      it on a fresh dataset before the fact reads it.
+
+  - name: stg_gios__station_snapshots
+    description: "Grain: one row per station per metadata snapshot."
+
+  - name: stg_gios__sensor_snapshots
+    description: "Grain: one row per sensor per metadata snapshot."

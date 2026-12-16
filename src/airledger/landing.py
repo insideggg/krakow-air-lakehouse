@@ -14,7 +14,7 @@ from airledger.contracts import parse_page
 from airledger.envelope import Envelope
 from airledger.records import LandingRow
 from airledger.timezones import to_utc
-from airledger.warehouse.base import LandingSink
+from airledger.warehouse.base import LANDING, RAW_TABLES, LandingSink
 
 log = structlog.stdlib.get_logger(__name__)
 
@@ -98,8 +98,11 @@ def load_fetch_date(
     One object is one atomic append, an object already present in landing is skipped,
     so running this twice change nothing
     """
-    sink.ensure_table()
-    already_loaded = sink.loaded_bronze_uris(fetch_date)
+    # Every raw table, not only landing: dbt's staging views read all three, and a fresh
+    # dataset must build before the first metadata snapshot exists.
+    for spec in RAW_TABLES:
+        sink.ensure_table(spec)
+    already_loaded = sink.loaded_bronze_uris(LANDING, fetch_date)
     loaded = skipped = rows_loaded = 0
     empty: list[int] = []
 
@@ -120,7 +123,7 @@ def load_fetch_date(
                 rows.extend(parsed.rows)
                 if parsed.list_was_null and envelope.sensor_id is not None:
                     empty.append(envelope.sensor_id)
-            rows_loaded += sink.append_landing(uri, rows)
+            rows_loaded += sink.append_rows(LANDING, uri, rows)
             loaded += 1
 
     if empty:

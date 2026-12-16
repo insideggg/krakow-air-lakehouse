@@ -10,28 +10,30 @@ only maps a word to a function and `main` only calls it
 
 import argparse
 from collections.abc import Callable, Iterable, Sequence
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
 import structlog
 
-from airledger.archival import plan_chunks, run_backfill
+from airledger.archival import plan_backfill, run_backfill
 from airledger.bronze import build_bronze_store
 from airledger.clock import utc_now
 from airledger.config import Settings
+from airledger.contracts import ContractViolation
 from airledger.gios import GiosClient
 from airledger.ingest import IngestResult, ingest_current, ingest_metadata, recheck_archival
 from airledger.landing import load_fetch_date, load_range
 from airledger.legacy import import_legacy
 from airledger.logs import configure_logging
+from airledger.metadata import load_metadata_date
 from airledger.ratelimit import MinIntervalLimiter
 from airledger.transform import run_dbt_build
 from airledger.warehouse import build_warehouse
 
 log = structlog.stdlib.get_logger("airledger")
 
-USER_AGENT = "airledger/0.1 (+https://github.com/insideggg/krakow-air-lakehouse)"
+USER_AGENT = "airledger/0.2 (+https://github.com/insideggg/krakow-air-lakehouse)"
 
 Command = Callable[[Settings, argparse.Namespace], int]
 
@@ -66,14 +68,36 @@ def _load(settings: Settings, fetch_dates: Iterable[date]) -> None:
         load_fetch_date(store=store, sink=sink, fetch_date=fetch_date)
 
 
+def _load_metadata(settings: Settings, fetch_dates: Iterable[date]) -> bool:
+    """Metadata snapshots -> their raw tables. Returns False if a contract broke.
+
+    A broken metadata contract must not stop measurements: the dims keep yesterday's
+    versions, the facts stay fresh, and the job exits non-zero so someone looks.
+    """
+    store, sink = build_bronze_store(settings.bronze_root), build_warehouse(settings)
+    ok = True
+    for fetch_date in sorted(set(fetch_dates)):
+        try:
+            load_metadata_date(store=store, sink=sink, fetch_date=fetch_date)
+        except ContractViolation as exc:
+            log.error("metadata contract broken", fetch_date=str(fetch_date), error=str(exc))
+            ok = False
+    return ok
+
+
 # The hourly job rebuilds only what the app reads. Every model reads all of landing until
 # Phase 3 makes the fact incremental, so each extra model multiplies the bytes scanned
 # every hour. The correction marts change once a day at most: the daily job builds them
 HOURLY_SELECTION = "tag:hourly"
 
 
-def _transform(settings: Settings, select: str | None = None) -> None:
-    run_dbt_build(project_dir=settings.dbt_project_dir, target=settings.dbt_target, select=select)
+def _transform(settings: Settings, select: str | None = None, full_refresh: bool = False) -> None:
+    run_dbt_build(
+        project_dir=settings.dbt_project_dir,
+        target=settings.dbt_target,
+        select=select,
+        full_refresh=full_refresh,
+    )
 
 
 # commands
@@ -87,18 +111,23 @@ def _run_load(settings: Settings, args: argparse.Namespace) -> int:
 
 
 def _run_replay(settings: Settings, args: argparse.Namespace) -> int:
-    """Reload a range of bronze into landing. Idempotent: loaded objects are skipped"""
+    """Reload a range of bronze into landing. Idempotent: loaded objects are skipped.
+
+    Fetch dates older than the fact's lookback need `transform --full-refresh` afterwards.
+    """
+    until = args.until or utc_now().date()
     load_range(
         store=build_bronze_store(settings.bronze_root),
         sink=build_warehouse(settings),
         since=args.since,
-        until=args.until or utc_now().date(),
+        until=until,
     )
-    return 0
+    days = [args.since + timedelta(days=n) for n in range((until - args.since).days + 1)]
+    return 0 if _load_metadata(settings, days) else 1
 
 
 def _run_transform(settings: Settings, args: argparse.Namespace) -> int:
-    _transform(settings)
+    _transform(settings, select=args.select, full_refresh=args.full_refresh)
     return 0
 
 
@@ -142,14 +171,15 @@ def _run_archival(settings: Settings, args: argparse.Namespace) -> int:
         fetch_dates |= {meta.fetch_date, recheck.fetch_date}
         if not (meta.ok and recheck.ok):
             exit_code = 1
-        if not args.no_backfill:
-            if settings.backfill_start is None or settings.backfill_end is None:
-                raise SystemExit("set AIRLEDGER_BACKFILL_START and AIRLEDGER_BACKFILL_END")
-            chunks = plan_chunks(
+        if args.no_backfill or settings.backfill_start is None or settings.backfill_end is None:
+            log.info("backfill skipped", configured=settings.backfill_start is not None)
+        else:
+            chunks = plan_backfill(
                 sensor_ids,
                 start=settings.backfill_start,
                 end=settings.backfill_end,
                 chunk_days=settings.backfill_chunk_days,
+                today=today,
             )
             budget = args.budget_s if args.budget_s is not None else settings.backfill_budget_s
             backfill = run_backfill(
@@ -159,6 +189,8 @@ def _run_archival(settings: Settings, args: argparse.Namespace) -> int:
             if backfill.stopped_by == "failures":
                 exit_code = 1
     _load(settings, fetch_dates)
+    if not _load_metadata(settings, {meta.fetch_date}):
+        exit_code = 1
     _transform(settings)
     return exit_code
 
@@ -185,7 +217,14 @@ def _build_parser() -> argparse.ArgumentParser:
     replay.add_argument("--until", type=date.fromisoformat, help="default: today in UTC")
     replay.set_defaults(run=_run_replay)
 
-    commands.add_parser("transform", help="dbt build").set_defaults(run=_run_transform)
+    transform = commands.add_parser("transform", help="dbt build")
+    transform.add_argument("--select", help="a dbt selection, e.g. tag:hourly")
+    transform.add_argument(
+        "--full-refresh",
+        action="store_true",
+        help="rebuild incremental models from all of landing (after an old replay)",
+    )
+    transform.set_defaults(run=_run_transform)
     commands.add_parser("pipeline", help="ingest, load, transform").set_defaults(run=_run_pipeline)
 
     archival = commands.add_parser("archival", help="daily: metadata, re-check, backfill")

@@ -1,0 +1,53 @@
+{
+ "Lista metadanych stacji pomiarowych": [
+  {
+   "Kod stacji": "MpKrakAlKras",
+   "Kod międzynarodowy": "PL0012A",
+   "Nazwa stacji": "Kraków, Aleja Krasińskiego",
+   "Stary Kod stacji": "",
+   "Data uruchomienia": "2003-01-01",
+   "Data zamknięcia": null,
+   "Typ stacji": "komunikacyjna",
+   "Typ obszaru": "miejski",
+   "Rodzaj stacji": "automatyczna",
+   "Województwo": "MAŁOPOLSKIE",
+   "Miejscowość": "Kraków",
+   "Adres": "al. Krasińskiego",
+   "WGS84 φ N": "50.057678",
+   "WGS84 λ E": "19.926189"
+  },
+  {
+   "Kod stacji": "MpKrakBujaka",
+   "Kod międzynarodowy": "PL0501A",
+   "Nazwa stacji": "Kraków, ul. Bujaka",
+   "Stary Kod stacji": "",
+   "Data uruchomienia": "2010-01-01",
+   "Data zamknięcia": null,
+   "Typ stacji": "tła",
+   "Typ obszaru": "miejski",
+   "Rodzaj stacji": "automatyczna",
+   "Województwo": "MAŁOPOLSKIE",
+   "Miejscowość": "Kraków",
+   "Adres": "ul. Bujaka",
+   "WGS84 φ N": "50.010575",
+   "WGS84 λ E": "19.949189"
+  },
+  {
+   "Kod stacji": "MpKrakKamien",
+   "Kod międzynarodowy": "PL0643A",
+   "Nazwa stacji": "Kraków, ul. Kamieńskiego",
+   "Stary Kod stacji": "MpKrakDietla",
+   "Data uruchomienia": "2017-01-01",
+   "Data zamknięcia": null,
+   "Typ stacji": "komunikacyjna",
+   "Typ obszaru": "miejski",
+   "Rodzaj stacji": "automatyczna",
+   "Województwo": "MAŁOPOLSKIE",
+   "Miejscowość": "Kraków",
+   "Adres": "ul. Kamieńskiego",
+   "WGS84 φ N": "50.034220",
+   "WGS84 λ E": "19.949520"
+  }
+ ],
+ "totalPages": 1
+}
