@@ -18,11 +18,12 @@ from airledger.envelope import Envelope
 from airledger.gios import GiosClient
 from airledger.ingest import ingest_current, recheck_archival
 from airledger.landing import load_fetch_date, load_range, parse_envelope
+from airledger.warehouse.base import LANDING
 from airledger.warehouse.duckdb_wh import DuckDBWarehouse
-from tests.conftest import DBT, FIXTURES, FakeClock, Handler, needs_dbt
+from tests.conftest import DBT, FIXTURES, STRICT, FakeClock, Handler, needs_dbt
 
 REPO = Path(__file__).parents[1]
-LANDING = "air_raw.gios_measurements_landed_v2"
+LANDING_FQN = "air_raw.gios_measurements_landed_v2"
 FACT = "air_gold.fct_measurement_hourly"
 
 
@@ -30,7 +31,7 @@ def ok(body: str) -> Handler:
     return lambda request: httpx.Response(200, text=body)
 
 
-def count(warehouse: DuckDBWarehouse, table: str = LANDING) -> int:
+def count(warehouse: DuckDBWarehouse, table: str = LANDING_FQN) -> int:
     with duckdb.connect(str(warehouse._path), read_only=True) as con:
         return int(con.execute(f"select count(*) from {table}").fetchone()[0])  # type: ignore[index]
 
@@ -168,9 +169,9 @@ def test_appending_the_same_object_twice_writes_it_ones(
     )
     envelope = Envelope.from_json(next(store.read(store.list_keys("gios/")[0])))
     rows = parse_envelope(envelope, bronze_uri=result.bronze_uri, fetch_date=result.fetch_date)
-    warehouse.ensure_landing_table()
-    assert warehouse.append_landing(result.bronze_uri, rows) == 5
-    assert warehouse.append_landing(result.bronze_uri, rows) == 0
+    warehouse.ensure_table(LANDING)
+    assert warehouse.append_rows(LANDING, result.bronze_uri, rows) == 5
+    assert warehouse.append_rows(LANDING, result.bronze_uri, rows) == 0
     assert count(warehouse) == 5
 
 
@@ -188,7 +189,7 @@ def test_rows_carry_utc_from_the_loader(
     with duckdb.connect(str(warehouse._path), read_only=True) as con:
         con.execute("set timezone = 'UTC'")
         local, utc = con.execute(
-            f"select measured_at_local, measured_at_utc from {LANDING} order by 1 desc limit 1"
+            f"select measured_at_local, measured_at_utc from air_raw.{LANDING.name} order by 1 desc limit 1"
         ).fetchone()  # type: ignore[misc]
         assert local == datetime(2026, 11, 15, 14, 0)  # noqa: DTZ001 - as published
         assert utc == datetime(2026, 11, 15, 13, 0, tzinfo=UTC)  # covered in Python
@@ -209,7 +210,7 @@ def run_dbt(warehouse: DuckDBWarehouse, tmp_path: Path) -> None:
     }
     transform = REPO / "transform"
     done = subprocess.run(
-        [DBT, "--warn-error", "build", "--project-dir", str(transform),
+        [DBT, *STRICT, "build", "--project-dir", str(transform),
          "--profiles-dir", str(transform), "--target", "dev"],
         env=env, cwd=REPO, capture_output=True, text=True,
     )  # fmt: skip

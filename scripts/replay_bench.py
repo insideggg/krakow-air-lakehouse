@@ -80,6 +80,14 @@ def replay(store: LocalBronzeStore, path: Path) -> tuple[float, float, list[tupl
         check=True, env=env,
     )  # fmt: skip
     t2 = time.perf_counter()
+    subprocess.run(
+        [dbt_executable(), "build", "--project-dir", str(TRANSFORM_DIR), "--profiles-dir", str(TRANSFORM_DIR),
+         "--target", "dev", "--quiet",
+         "select", "tag:hourly", "--indirect-selection", "cautious"],
+        check=True, env=env,
+    )  # fmt: skip
+    t3 = time.perf_counter()
+    print(f"  hourly rebuild (incremental, nothing new) {t3 - t2:.2f} s")
     with duckdb.connect(str(path), read_only=True) as con:
         fact = con.execute("select * from air_gold.fct_measurement_hourly order by 1, 3").fetchall()
         landed = con.execute("select count(*) from air_raw.gios_measurements_landed_v2").fetchone()

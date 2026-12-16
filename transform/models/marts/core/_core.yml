@@ -1,0 +1,78 @@
+version: 2
+
+models:
+  - name: fct_measurement_hourly
+    description: >
+      Grain: one row per sensor per UTC hour, where measured_at_utc is the END of the
+      averaging hour. The value we trust most for that hour. Incremental: merges the
+      newest landing partitions (var fact_lookback_days) with the current winners.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [sensor_id, measured_at_utc]
+    columns:
+      - name: sensor_id
+        description: Joins dim_sensor.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_sensor')
+                field: sensor_id
+      - name: measured_at_utc
+        data_tests: [not_null]
+      - name: last_fetched_at
+        data_tests: [not_null]
+      - name: local_time_issue
+        description: Not null only while no unflagged row exists for the hour
+      - name: bronze_uri
+        description: The bronze object the winning row came from (lineage to the raw body)
+
+  - name: dim_sensor
+    description: >
+      Grain: one row per sensor we ingest (SCD1). station_code, pollutant_code and
+      averaging_code are parsed from the sensor code.
+    columns:
+      - name: sensor_id
+        data_tests: [unique, not_null]
+      - name: sensor_code
+        data_tests: [unique, not_null]
+      - name: pollutant_code
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_pollutant')
+                field: pollutant_code
+
+  - name: dim_station
+    description: >
+      Grain: one row per station per version (SCD2) plus one inferred row per station
+      with data but no metadata. Join as of a date: valid_from <= day < valid_to.
+    columns:
+      - name: station_version_key
+        description: Surrogate key, station_code + '#' + version_number (0 = inferred)
+        data_tests: [unique, not_null]
+
+  - name: dim_pollutant
+    description: "Grain: one row per pollutant code (from the pollutant seed)"
+    columns:
+      - name: pollutant_code
+        data_tests: [unique, not_null]
+
+  - name: dim_date
+    description: "Grain: one row per calendar day in [calendar_start, calendar_end]"
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+exposures:
+  - name: airledger_app
+    type: application
+    label: Air Ledger Streamlit app
+    maturity: medium
+    url: https://airledger-app-741251645087.europe-central2.run.app
+    description: The public app. Reads fct_measurement_hourly only (ReadingRepo).
+    owner:
+      name: Vitalii
+    depends_on:
+      - ref('fct_measurement_hourly')

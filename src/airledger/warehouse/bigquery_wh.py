@@ -7,22 +7,15 @@ from datetime import date, datetime
 from google.api_core.exceptions import Conflict, GoogleAPICallError
 from google.cloud import bigquery
 
-from airledger.records import LandingRow, Reading
-from airledger.warehouse.base import FACT_TABLE, LANDING_TABLE
+from airledger.records import Reading
+from airledger.warehouse.base import FACT_TABLE, RawRow, TableSpec
 
-LANDING_SCHEMA = [
-    bigquery.SchemaField("sensor_id", "INT64", mode="REQUIRED"),
-    bigquery.SchemaField("sensor_code", "STRING", mode="REQUIRED"),
-    bigquery.SchemaField("measured_at_local", "DATETIME", mode="REQUIRED"),
-    bigquery.SchemaField("measured_at_utc", "TIMESTAMP", mode="REQUIRED"),
-    bigquery.SchemaField("local_time_issue", "STRING", mode="NULLABLE"),
-    bigquery.SchemaField("value", "FLOAT64", mode="NULLABLE"),
-    bigquery.SchemaField("source_endpoint", "STRING", mode="REQUIRED"),
-    bigquery.SchemaField("fetched_at", "TIMESTAMP", mode="REQUIRED"),
-    bigquery.SchemaField("fetch_date", "DATE", mode="REQUIRED"),
-    bigquery.SchemaField("run_id", "STRING", mode="REQUIRED"),
-    bigquery.SchemaField("bronze_uri", "STRING", mode="REQUIRED"),
-]
+
+def bigquery_schema(spec: TableSpec) -> list[bigquery.SchemaField]:
+    return [
+        bigquery.SchemaField(c.name, c.bigquery_type, mode="REQUIRED" if c.required else "NULLABLE")
+        for c in spec.columns
+    ]
 
 
 MAX_LOAD_ATTEMPTS = 3
@@ -49,7 +42,7 @@ class BigQueryWarehouse:
         max_bytes_billed: int,
     ) -> None:
         self._client = client
-        self._landing = f"{client.project}.{raw_dataset}.{LANDING_TABLE}"
+        self._raw = f"{client.project}.{raw_dataset}"
         self._fact = f"{client.project}.{gold_dataset}.{FACT_TABLE}"
         self._max_bytes_billed = max_bytes_billed
 
@@ -59,8 +52,11 @@ class BigQueryWarehouse:
             query_parameters=params, maximum_bytes_billed=self._max_bytes_billed
         )
 
-    def ensure_landing_table(self) -> None:
-        table = bigquery.Table(self._landing, schema=LANDING_SCHEMA)
+    def _table(self, spec: TableSpec) -> str:
+        return f"{self._raw}.{spec.name}"
+
+    def ensure_table(self, spec: TableSpec) -> None:
+        table = bigquery.Table(self._table(spec), schema=bigquery_schema(spec))
         # partitioned by arrival date
         # no expiry yet: until then the fact table is rebuild from this table on every run
         table.time_partitioning = bigquery.TimePartitioning(
@@ -68,29 +64,31 @@ class BigQueryWarehouse:
         )
         self._client.create_table(table, exists_ok=True)
 
-    def loaded_bronze_uris(self, fetch_date: date) -> set[str]:
-        sql = f"select distinct bronze_uri from `{self._landing}` where fetch_date = @fetch_date"
+    def loaded_bronze_uris(self, spec: TableSpec, fetch_date: date) -> set[str]:
+        table = self._table(spec)
+        sql = f"select distinct bronze_uri from `{table}` where fetch_date = @fetch_date"
         params = [bigquery.ScalarQueryParameter("fetch_date", "DATE", fetch_date)]
         rows = self._client.query(sql, job_config=self._query_config(params)).result()
         return {row["bronze_uri"] for row in rows}
 
-    def append_landing(self, bronze_uri: str, rows: Sequence[LandingRow]) -> int:
+    def append_rows(self, spec: TableSpec, bronze_uri: str, rows: Sequence[RawRow]) -> int:
         if not rows:
             return 0
         if any(row.bronze_uri != bronze_uri for row in rows):
             raise ValueError("every row must come from the bronze object being appended")
+        table = self._table(spec)
         payload = [row.as_json() for row in rows]
         config = bigquery.LoadJobConfig(
-            schema=LANDING_SCHEMA,
+            schema=bigquery_schema(spec),
             write_disposition=bigquery.WriteDisposition.WRITE_APPEND,
             create_disposition=bigquery.CreateDisposition.CREATE_NEVER,
         )
         for attempt in range(1, MAX_LOAD_ATTEMPTS + 1):
-            job_id = landing_job_id(self._landing, bronze_uri, attempt)
+            job_id = landing_job_id(table, bronze_uri, attempt)
             try:
                 # a load job, NOT streaming inserts, load jobs are free and atomic
                 job = self._client.load_table_from_json(
-                    payload, self._landing, job_config=config, job_id=job_id
+                    payload, table, job_config=config, job_id=job_id
                 )
             except Conflict:
                 existing = self._client.get_job(job_id)

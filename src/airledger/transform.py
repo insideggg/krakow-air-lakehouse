@@ -26,8 +26,15 @@ def dbt_executable() -> str:
     return on_path
 
 
-def run_dbt_build(*, project_dir: Path, target: str, select: str | None = None) -> None:
-    """`select` narrows the build, e.g. "tag:hourly"; None builds every model and test."""
+def run_dbt_build(
+    *, project_dir: Path, target: str, select: str | None = None, full_refresh: bool = False
+) -> None:
+    """`select` narrows the build, e.g. "tag:hourly"; None builds every model and test.
+
+    `full_refresh` rebuilds incremental models from all of landing. Needed after loading
+    fetch dates older than the fact's lookback (a replay or a legacy import): the
+    incremental build only reads the newest fetch dates.
+    """
     command = [
         dbt_executable(),
         "build",
@@ -37,7 +44,11 @@ def run_dbt_build(*, project_dir: Path, target: str, select: str | None = None) 
         str(project_dir),
         "--target",
         target,
-        *(["--select", select] if select else []),
+        # cautious: with a selection, should be run only tests whose parents are ALL selected. The
+        # hourly build must not run fact -> dim_sensor relationships: dims build daily.
+        # (hourly job do not build dim_sensor)
+        *(["--select", select, "--indirect-selection", "cautious"] if select else []),
+        *(["--full-refresh"] if full_refresh else []),
     ]
-    log.info("dbt build starting", target=target, select=select)
+    log.info("dbt build starting", target=target, select=select, full_refresh=full_refresh)
     subprocess.run(command, check=True)  # non-zero exit raises CalledProcessError

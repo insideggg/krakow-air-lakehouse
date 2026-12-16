@@ -1,8 +1,9 @@
 name: airledger
-version: "0.1.0"
+version: "0.3.0"
 profile: airledger
 
 model-paths: ["models"]
+seed-paths: ["seeds"]
 # jinja helper functions in macros/
 macro-paths: ["macros"]
 test-paths: ["tests"]
@@ -10,7 +11,27 @@ test-paths: ["tests"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
 
+vars:
+  # The incremental fact reads landing partitions from (newest fetch in the fact - N days).
+  # 3 covers the daily archival re-check and a failed day re-run. Loading anything older
+  # (a replay, a legacy import) needs `airledger transform --full-refresh`
+  fact_lookback_days: 3
+  # dim_date covers these days. Facts outside it keep their rows; marts left-join dim_date
+  calendar_start: "2025-01-01"
+  calendar_end: "2027-12-31"
+  # EU data-capture rule for a daily mean: at least 75 % of the hours, i.e. 18 of 24
+  valid_day_min_hours: 18
+
 models:
   airledger:
-    # applies to every model under `airledger`
-    +materialized: table
+    staging:
+      +materialized: view # 1:1 renames over raw tables: no storage, no staleness
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table  # what readers query; the fact overrides this (incremental)
+
+seeds:
+  airledger:
+    +column_types:
+      pollutant_code: string  # pinned, not inferred from values: keys must stay text

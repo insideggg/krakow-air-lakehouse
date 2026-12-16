@@ -14,7 +14,6 @@ from airledger.transform import dbt_executable
 from airledger.warehouse.duckdb_wh import DuckDBWarehouse
 
 FIXTURES = Path(__file__).parent / "fixtures"
-T0 = datetime(2026, 11, 16, 10, 5, 0, tzinfo=UTC)
 
 
 def _find_dbt() -> str | None:
@@ -27,7 +26,15 @@ def _find_dbt() -> str | None:
 # Resolved the same way the pipeline resolves it, so a test that runs here
 # proves the pipeline would find dbt too
 DBT = _find_dbt()
+
+# Every dbt warning fails a test run (a deprecation today is a broken build tomorrow), except
+# the result of a test whose severity is `warn`: that is a finding about the data, by design
+STRICT = [
+    "--warn-error-options",
+    '{"error": "all", "warn": ["LogTestResult", "RunResultWarning", "RunResultWarningMessage"]}',
+]
 needs_dbt = pytest.mark.skipif(DBT is None, reason="dbt is not installed: uv sync --all-extras")
+T0 = datetime(2026, 11, 16, 10, 5, 0, tzinfo=UTC)
 
 
 class FakeClock:

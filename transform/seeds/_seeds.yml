@@ -1,0 +1,13 @@
+version: 2
+
+seeds:
+  - name: pollutants
+    description: >
+      Grain: one row per pollutant code that appears in a GIOŚ hourly sensor code.
+      Daily limits are the current EU values: PM10 50 µg/m³ on at most 35 days a year,
+      SO2 125 µg/m³ on at most 3 days. Empty = no daily limit. Directive (EU) 2024/2881
+      tightens them from 2030 (PM10 45 µg/m³ on at most 18 days): a dated change, so the
+      seed will then need valid_from/valid_to like dim_station.
+    columns:
+      - name: pollutant_code
+        data_tests: [ unique, not_null ]

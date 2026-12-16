@@ -15,7 +15,8 @@ from google.cloud import bigquery
 
 from airledger.bronze import GcsBronzeStore
 from airledger.records import LandingRow
-from airledger.warehouse.bigquery_wh import LANDING_SCHEMA, BigQueryWarehouse, landing_job_id
+from airledger.warehouse.base import LANDING
+from airledger.warehouse.bigquery_wh import BigQueryWarehouse, bigquery_schema, landing_job_id
 
 
 class FakeBlob:
@@ -147,7 +148,7 @@ ROW = LandingRow(
 def test_landing_table_is_partitioned_by_fetch_date(
     bq: BigQueryWarehouse, fake_bq: FakeBigQuery
 ) -> None:
-    bq.ensure_landing_table()
+    bq.ensure_table(LANDING)
     call = fake_bq.calls[0]
     assert call.exists_ok is True
     assert call.table.time_partitioning.field == "fetch_date"
@@ -156,12 +157,12 @@ def test_landing_table_is_partitioned_by_fetch_date(
 
 
 def test_append_uses_an_append_only_load_job(bq: BigQueryWarehouse, fake_bq: FakeBigQuery) -> None:
-    assert bq.append_landing(ROW.bronze_uri, [ROW]) == 1
+    assert bq.append_rows(LANDING, ROW.bronze_uri, [ROW]) == 1
     call = fake_bq.calls[0]
     assert call.kind == "load"
     assert call.config.write_disposition == "WRITE_APPEND"
     assert call.config.create_disposition == "CREATE_NEVER"
-    assert set(call.rows[0]) == {field.name for field in LANDING_SCHEMA}
+    assert set(call.rows[0]) == {field.name for field in bigquery_schema(LANDING)}
     assert call.rows[0]["measured_at_local"] == "2026-11-16 10:00:00"
     assert call.rows[0]["fetched_at"] == "2026-11-16T10:05:00+00:00"
     assert call.rows[0]["measured_at_utc"] == "2026-11-16T09:00:00+00:00"
@@ -171,9 +172,9 @@ def test_append_uses_an_append_only_load_job(bq: BigQueryWarehouse, fake_bq: Fak
 def test_the_same_object_gets_the_same_job_id_and_loads_once(
     bq: BigQueryWarehouse, fake_bq: FakeBigQuery
 ) -> None:
-    assert bq.append_landing(ROW.bronze_uri, [ROW]) == 1
+    assert bq.append_rows(LANDING, ROW.bronze_uri, [ROW]) == 1
     # A second run, or a concurrent one, loading the same object: BigQuery answers 409
-    assert bq.append_landing(ROW.bronze_uri, [ROW]) == 0
+    assert bq.append_rows(LANDING, ROW.bronze_uri, [ROW]) == 0
     loads = [c for c in fake_bq.calls if c.kind == "load"]
     assert len(loads) == 1
     table = "demo-project.air_raw.gios_measurements_landed_v2"
@@ -185,20 +186,20 @@ def test_a_failed_load_is_retried_under_the_next_deterministic_id(
 ) -> None:
     fake_bq.fail_next_load = True
     with pytest.raises(BadRequest):
-        bq.append_landing(ROW.bronze_uri, [ROW])  # attempt 1 fails and keeps its id
-    assert bq.append_landing(ROW.bronze_uri, [ROW]) == 1  # the next run uses attempt 2
-    assert bq.append_landing(ROW.bronze_uri, [ROW]) == 0  # and after that, nothing
+        bq.append_rows(LANDING, ROW.bronze_uri, [ROW])  # attempt 1 fails and keeps its id
+    assert bq.append_rows(LANDING, ROW.bronze_uri, [ROW]) == 1  # the next run uses attempt 2
+    assert bq.append_rows(LANDING, ROW.bronze_uri, [ROW]) == 0  # and after that, nothing
     ids = [c.job_id for c in fake_bq.calls if c.kind == "load"]
     assert [i[-3:] for i in ids] == ["_a1", "_a2"]
 
 
 def test_rows_from_another_object_are_refused(bq: BigQueryWarehouse) -> None:
     with pytest.raises(ValueError, match="bronze object"):
-        bq.append_landing("gs://air-bronze/other", [ROW])
+        bq.append_rows(LANDING, "gs://air-bronze/other", [ROW])
 
 
 def test_empty_append_makes_no_job(bq: BigQueryWarehouse, fake_bq: FakeBigQuery) -> None:
-    assert bq.append_landing(ROW.bronze_uri, []) == 0
+    assert bq.append_rows(LANDING, ROW.bronze_uri, []) == 0
     assert fake_bq.calls == []
 
 
@@ -206,7 +207,7 @@ def test_every_query_carries_a_byte_ceiling_and_parameters(
     bq: BigQueryWarehouse, fake_bq: FakeBigQuery
 ) -> None:
     fake_bq.query_rows = [{"bronze_uri": "gs://air-bronze/x"}]
-    assert bq.loaded_bronze_uris(date(2026, 11, 16)) == {"gs://air-bronze/x"}
+    assert bq.loaded_bronze_uris(LANDING, date(2026, 11, 16)) == {"gs://air-bronze/x"}
     fake_bq.query_rows = []
     assert bq.latest_readings(401, datetime(2026, 11, 13, tzinfo=UTC)) == []
     for call in fake_bq.calls:

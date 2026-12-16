@@ -17,7 +17,7 @@ permissions:
 env:
   GCP_PROJECT: airledger-1134b9
   GCP_REGION: europe-central2
-  # from terraform (not a secrets)
+  # output of `terraform output`. Identifiers, not secrets
   WIF_PROVIDER: projects/741251645087/locations/global/workloadIdentityPools/github/providers/github-actions
   CI_SA: airledger-ci@airledger-1134b9.iam.gserviceaccount.com
   DEPLOYER_SA: airledger-deployer@airledger-1134b9.iam.gserviceaccount.com
@@ -101,3 +101,40 @@ jobs:
         env:
           PROJECT: ${{ env.GCP_PROJECT }}
           REGION: ${{ env.GCP_REGION }}
+
+  docs:
+    # The dbt docs site (lineage, grain of every table, the app exposure), published on
+    # GitHub Pages from main. Built on DuckDB with empty raw tables: the site needs the
+    # tables' columns, not their rows, so it needs no cloud access at all
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write  # publish site
+      id-token: write # Pages verify the deployment with OIDC token
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      AIRLEDGER_DUCKDB_PATH: data/docs.duckdb
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --all-extras
+      - name: Empty raw tables, then every model on them
+        run: |
+          uv run python scripts/empty_warehouse.py "$AIRLEDGER_DUCKDB_PATH"
+          uv run dbt build --project-dir transform --profiles-dir transform --target dev --quiet
+      - name: One self-contained HTML page
+        run: |
+          uv run dbt docs generate --static --project-dir transform --profiles-dir transform --target dev
+          mkdir -p site && cp transform/target/static_index.html site/index.html
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1
