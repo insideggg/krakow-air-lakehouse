@@ -100,13 +100,6 @@ def test_loads_once_and_builds_the_same_fact_as_duckdb() -> None:
         assert wh.append_rows(LANDING, uri, rows) == len(rows)
         assert wh.append_rows(LANDING, uri, rows) == 0  # BigQuery itself answered 409 Conflict
 
-    transform = REPO / "transform"
-    subprocess.run(
-        [DBT, "--warn-error", "build", "--project-dir", str(transform),
-         "--profiles-dir", str(transform), "--target", "prod"],
-        check=True, cwd=REPO, env={**os.environ, "AIRLEDGER_DBT_TARGET": "prod"}
-    )  # fmt: skip
-
     # Full refresh first: the CI datasets keep tables for a day, so a fact build by an older
     # commit may be there, with older columns. Then the second build is real MERGE
     dbt_build("--full-refresh")
