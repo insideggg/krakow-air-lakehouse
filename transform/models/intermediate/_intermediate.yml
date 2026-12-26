@@ -19,3 +19,9 @@ models:
       - unique_combination:
           arguments:
             columns: [station_code, version_number]
+
+  - name: int_measurement_checks
+    description: >
+      Grain: one row per sensor, measured hour and fetch (as landing), with a quality
+      verdict. quarantine_reason is NULL for a usable value. Tagged hourly, so it has no
+      data tests here: they would scan all of landing every hour.

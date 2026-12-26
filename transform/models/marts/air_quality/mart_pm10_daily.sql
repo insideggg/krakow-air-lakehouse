@@ -23,7 +23,7 @@ daily as (
         cast(f.measured_at_utc as date) as report_date,
         count(*) as hours_present,
         count(f.value) as hours_with_value,
-        avg(f.value) as mean_of_present_values
+        round(avg(f.value), 6) as mean_of_present_values
     from {{ ref('fct_measurement_hourly') }} as f
     inner join pm10_sensors as s on s.sensor_id = f.sensor_id
     group by f.sensor_id, cast(f.measured_at_utc as date)

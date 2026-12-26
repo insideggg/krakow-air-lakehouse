@@ -10,10 +10,12 @@ adapter; the hosted job uses Cloud Storage. Neither can overwrite an object.
 """
 
 import gzip
+import re
 from collections.abc import Iterable, Iterator
 from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
+from urllib.parse import unquote
 
 if TYPE_CHECKING:
     from google.cloud.storage import Bucket
@@ -21,6 +23,17 @@ if TYPE_CHECKING:
 
 def bronze_prefix(source_endpoint: str, fetch_date: date) -> str:
     return f"gios/{source_endpoint}/fetch_date={fetch_date:%Y-%m-%d}/"
+
+
+_FETCH_DATE = re.compile(r"fetch_date=(\d{4}-\d{2}-\d{2})/")
+
+
+def fetch_date_of(uri_or_key: str) -> date:
+    """The fetch_date partition an object lives in, from its key or URI"""
+    match = _FETCH_DATE.search(unquote(uri_or_key))  # file:// URIs encode "=" as %3D
+    if match is None:
+        raise ValueError(f"no fetch_date= in {uri_or_key!r}")
+    return date.fromisoformat(match.group(1))
 
 
 class BronzeStore(Protocol):

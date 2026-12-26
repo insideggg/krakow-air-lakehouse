@@ -1,0 +1,127 @@
+# Air Ledger on Airflow 3.4.1: a LOCAL orchestrator, not production (ADR-010).
+#
+# Adapted from the official 3.4.1 docker-compose.yaml, made lean:
+#   - LocalExecutor: tasks run as subprocesses of the scheduler. No Redis, no Celery
+#     workers, no Flower. One laptop, one DuckDB writer: a queue would add nothing.
+#   - Postgres stays: Airflow 3 needs a real metadata DB for parallel runs and backfills.
+#   - SimpleAuthManager with everyone admin: it listens on localhost only. Never exposed.
+#
+#   make airflow-up      # build, init, start: http://localhost:8080
+#   make airflow-down    # stop (volumes kept); `docker compose ... down -v` wipes everything
+#
+# Nothing here is a secret. The two values below that look like secrets are local-only
+# placeholders; override them from orchestration/.env if you ever expose this
+
+x-airflow-common: &airflow-common
+  build:
+    context: ..                           # repo root: the image needs src/ transform/ uv.lock
+    dockerfile: orchestration/Dockerfile
+  image: airledger-airflow:local
+  env_file:
+    - path: ../.env                       # AIRLEDGER_SENSOR_IDS and friends, same as the CLI
+      required: false
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__PARALLELISM: 4
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.api_fastapi.auth.managers.simple.simple_auth_manager.SimpleAuthManager
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:airflow@postgres/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    # Paused DAGs never start queued backfill runs (Guideline 04 §6.3). Locally we want
+    # them live; `make airflow-pause` stops them
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:-local-only-not-a-secret}
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:-}
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    AIRLEDGER_WAREHOUSE: duckdb
+    AIRLEDGER_DBT_TARGET: dev
+  volumes:
+    - ./dags:/opt/airflow/dags:ro         # read-only
+    - airflow-logs:/opt/airflow/logs
+    - airledger-data:/opt/airledger/data  # bronze + DuckDB survive restarts
+  user: "50000:0"
+  depends_on: &airflow-common-depends-on
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "airflow"]
+      interval: 10s
+      retries: 5
+      start_period: 5s
+    restart: always
+
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        set -euo pipefail
+        airflow db migrate
+        # One slot: DuckDB has a single writer, so every Air Ledger task queues here.
+        airflow pools set warehouse 1 "DuckDB has one writer"
+        airflow version
+    restart: "no"
+
+  airflow-apiserver:
+    <<: *airflow-common
+    command: api-server
+    ports:
+      - "127.0.0.1:8080:8080"   # local host only
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8974/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: dag-processor
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type DagProcessorJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: always
+    depends_on:
+      <<: *airflow-common-depends-on
+      airflow-init:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-db-volume:
+  airflow-logs:
+  airledger-data:

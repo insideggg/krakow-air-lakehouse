@@ -19,8 +19,8 @@ from pathlib import Path
 
 import duckdb
 
-from airledger.records import Reading
-from airledger.warehouse.base import FACT_TABLE, RawRow, TableSpec
+from airledger.records import Reading, SensorDayQuality
+from airledger.warehouse.base import COMPLETENESS_TABLE, FACT_TABLE, RawRow, TableSpec
 
 
 # used inside the CREATE TABLE SQL statement
@@ -40,6 +40,7 @@ class DuckDBWarehouse:
     def __init__(self, path: Path, *, raw_schema: str, gold_schema: str) -> None:
         self._path = path
         self._fact = f"{gold_schema}.{FACT_TABLE}"
+        self._completeness = f"{gold_schema}.{COMPLETENESS_TABLE}"
         self._raw_schema = raw_schema
 
     def _table(self, spec: TableSpec) -> str:
@@ -106,3 +107,14 @@ class DuckDBWarehouse:
             Reading(measured.replace(tzinfo=UTC), value, fetched.replace(tzinfo=UTC))
             for measured, value, fetched in rows
         ]
+
+    def day_quality(self, day: date) -> list[SensorDayQuality]:
+        sql = f"""
+            select sensor_code, hours_with_value, hours_quarantined, meets_daily_rule
+            from {self._completeness}
+            where report_date = ?
+            order by sensor_code
+        """
+        with self._connect(read_only=True) as con:
+            rows = con.execute(sql, [day]).fetchall()
+        return [SensorDayQuality(*row) for row in rows]

@@ -46,6 +46,15 @@ jobs:
         env:
           AIRLEDGER_GCP_PROJECT: ci
 
+  dags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - run: make dag-env
+      - run: make dag-test
+
   bigquery:
     # Fork PRs get on OIDC token, so they stop at `verify`; that is the safe default
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -79,7 +88,7 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [verify, bigquery]
+    needs: [verify, bigquery, dags]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:

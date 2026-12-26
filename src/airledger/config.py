@@ -28,7 +28,10 @@ class Settings(BaseSettings):
     backfill_days: int = 365
     backfill_chunk_days: int = 20  # 20 * 24 = 480 rows: one page at page_size 500
     backfill_budget_s: float = 2100.0  # 35 min: the re-check takes ~15min of the 1h timeout
-    recheck_day_number: int = 3
+    recheck_days: int = 3
+    # Alerts: Cloud Run sets this so a failed job records a ticket itself. Airflow does not:
+    # its on_failure_callback records the alert, and two writers would double every page
+    alert_on_failure: bool = False
     # Passed verbatim as filter[kod-stacji] to the metadata endpoints. EXACT station codes,
     # comma-separated: the filter is not a prefix match. "MpKrak" matched nothing, and every
     # nightly snapshot until 9 Dec 2026 was an empty list with status 200

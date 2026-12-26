@@ -52,3 +52,24 @@ def run_dbt_build(
     ]
     log.info("dbt build starting", target=target, select=select, full_refresh=full_refresh)
     subprocess.run(command, check=True)  # non-zero exit raises CalledProcessError
+
+
+def run_dbt_freshness(*, project_dir: Path, target: str) -> int:
+    """`dbt source freshness`; returns its exit code: 1 when a source is past error_after.
+
+    A breach is not an exception here: it is the answer to the question asked. The caller
+    turns a non-zero code into a failed task, and the failed task into an alert.
+    """
+    command = [
+        dbt_executable(),
+        "source",
+        "freshness",
+        "--project-dir",
+        str(project_dir),
+        "--profiles-dir",
+        str(project_dir),
+        "--target",
+        target,
+    ]
+    log.info("dbt source freshness starting", target=target)
+    return subprocess.run(command, check=False).returncode

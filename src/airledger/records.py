@@ -132,6 +132,44 @@ class SensorSnapshotRow:
         }
 
 
+@dataclass(frozen=True, slots=True)
+class AlertRow:
+    """Grain: one row per alert (its key), raises at most once"""
+
+    alert_key: str
+    severity: str
+    source: str
+    check_name: str
+    subject: str
+    message: str | None
+    provenance: Provenance
+
+    @property
+    def bronze_uri(self) -> str:
+        return self.provenance.bronze_uri
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "alert_key": self.alert_key,
+            "severity": self.severity,
+            "source": self.source,
+            "check_name": self.check_name,
+            "subject": self.subject,
+            "message": self.message,
+            **self.provenance.as_json(),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class SensorDayQuality:
+    """One row of mart_sensor_completeness_daily, as the quality check reads it"""
+
+    sensor_code: str
+    hours_with_value: int
+    hours_quarantined: int
+    meets_daily_rule: bool
+
+
 # is using as a schema for fact_table (after dbt transform/)
 @dataclass(frozen=True, slots=True)
 class Reading:

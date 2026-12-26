@@ -6,3 +6,32 @@ models:
 
   - name: mart_correction_summary
     description: "Grain: one row for the whole history: correction and late-fill rates."
+
+  - name: mart_measurement_quarantine
+    description: >
+      Grain: one row per sensor, measured hour, value and reason: the values the quality
+      rules kept out of the fact. A ticket for a human, never a reason to stop the pipeline.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [sensor_id, measured_at_utc, value, quarantine_reason]
+    columns:
+      - name: quarantine_reason
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["negative", "above_plausible_max"]
+
+  - name: mart_sensor_completeness_daily
+    description: >
+      Grain: one row per sensor per reporting day (UTC date of measured_at_utc), from the
+      sensor's first day to the newest day in the fact. Days with no rows show 0 hours.
+      completeness = hours_with_value / 24; meets_daily_rule = at least
+      var('valid_day_min_hours') values (the EU 75 % rule).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [sensor_id, report_date]
+    columns:
+      - name: completeness
+        data_tests: [not_null]
