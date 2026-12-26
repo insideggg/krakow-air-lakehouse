@@ -7,8 +7,8 @@ from datetime import date, datetime
 from google.api_core.exceptions import Conflict, GoogleAPICallError
 from google.cloud import bigquery
 
-from airledger.records import Reading
-from airledger.warehouse.base import FACT_TABLE, RawRow, TableSpec
+from airledger.records import Reading, SensorDayQuality
+from airledger.warehouse.base import COMPLETENESS_TABLE, FACT_TABLE, RawRow, TableSpec
 
 
 def bigquery_schema(spec: TableSpec) -> list[bigquery.SchemaField]:
@@ -44,6 +44,7 @@ class BigQueryWarehouse:
         self._client = client
         self._raw = f"{client.project}.{raw_dataset}"
         self._fact = f"{client.project}.{gold_dataset}.{FACT_TABLE}"
+        self._completeness = f"{client.project}.{gold_dataset}.{COMPLETENESS_TABLE}"
         self._max_bytes_billed = max_bytes_billed
 
     def _query_config(self, params: list[bigquery.ScalarQueryParameter]) -> bigquery.QueryJobConfig:
@@ -114,3 +115,22 @@ class BigQueryWarehouse:
         ]
         rows = self._client.query(sql, job_config=self._query_config(params)).result()
         return [Reading(r["measured_at_utc"], r["value"], r["last_fetched_at"]) for r in rows]
+
+    def day_quality(self, day: date) -> list[SensorDayQuality]:
+        sql = f"""
+            select sensor_code, hours_with_value, hours_quarantined, meets_daily_rule
+            from `{self._completeness}`
+            where report_date = @day
+            order by sensor_code
+        """
+        params = [bigquery.ScalarQueryParameter("day", "DATE", day)]
+        rows = self._client.query(sql, job_config=self._query_config(params)).result()
+        return [
+            SensorDayQuality(
+                r["sensor_code"],
+                r["hours_with_value"],
+                r["hours_quarantined"],
+                r["meets_daily_rule"],
+            )
+            for r in rows
+        ]

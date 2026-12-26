@@ -1,6 +1,9 @@
 -- Rung 6 check per fetch date: row counts AND an order-independent content checksum.
 -- Equal counts can hide different rows; equal checksums cannot (in practice).
 -- Legacy rows (Phase 0 collector) were never in v1, so they are left out of v2 here
+--
+-- No longer exists in the project: airledger-1134b9.air_raw.gios_measurements_landed
+
 with v1 as (
     select
         fetch_date,

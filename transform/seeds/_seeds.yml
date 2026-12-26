@@ -11,3 +11,6 @@ seeds:
     columns:
       - name: pollutant_code
         data_tests: [ unique, not_null ]
+      - name: max_plausible_ug_m3
+        description: Values above this are quarantined as above_plausible_max.
+        data_tests: [ not_null ]

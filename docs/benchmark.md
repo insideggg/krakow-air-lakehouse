@@ -115,3 +115,6 @@ Machine: <CPU>, <cores>, <RAM> GiB, WSL2 Ubuntu 24.04, Python <x>, dbt <x>. Quer
 +--------------+-----------------------+-----------+-----------+------------------+-------------------+---------------------+----------------------+---------------------+<br/>
 |       182657 |                 17054 |      1000 |        76 |            14268 |              3096 |                6072 | 0.058637269848715846 | 0.21698906644238855 |<br/>
 +--------------+-----------------------+-----------+-----------+------------------+-------------------+---------------------+----------------------+---------------------+<br/>
+
+# Phase 4: Airflow
+1. > Backfill of 18–24 Dec 2026, run twice: 7/7 runs green, 0 archival API calls, 14 of 16 tables identical. The other two are append-only metadata snapshots, which grew by one snapshot because the range included the latest interval. The check also exposed a non-deterministic avg() in mart_pm10_daily, fixed with round(…, 6).

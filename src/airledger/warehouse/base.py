@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any, Protocol
 
-from airledger.records import Reading
+from airledger.records import Reading, SensorDayQuality
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,8 +97,26 @@ SENSOR_SNAPSHOTS = TableSpec(
     ),
 )
 
+# Not GIOS data!
+# Grain: one row per alert human must see; It goes through bronze uri like everything else
+# so it is append-only, at-most-once per alert, and rebuildable.
+# fetched_at = when it was raised; run_id = the run or data-interval day it is about
+ALERTS = TableSpec(
+    "pipeline_alerts",
+    (
+        Column("alert_key", "varchar", "STRING"),
+        Column("severity", "varchar", "STRING"),  # "page" / "ticket"
+        Column("source", "varchar", "STRING"),  # "airflow", "cloud_run", "quality"
+        Column("check_name", "varchar", "STRING"),
+        Column("subject", "varchar", "STRING"),
+        Column("message", "varchar", "STRING", required=False),
+        *_provenance(),
+    ),
+)
+
 RAW_TABLES = (LANDING, STATION_SNAPSHOTS, SENSOR_SNAPSHOTS)
 FACT_TABLE = "fct_measurement_hourly"
+COMPLETENESS_TABLE = "mart_sensor_completeness_daily"
 
 
 class RawRow(Protocol):
@@ -127,5 +145,11 @@ class ReadingRepo(Protocol):
     def latest_readings(self, sensor_id: int, since: datetime) -> list[Reading]: ...
 
 
-class Warehouse(LandingSink, ReadingRepo, Protocol):
+class QualityRepo(Protocol):
+    def day_quality(self, day: date) -> list[SensorDayQuality]:
+        """mert_sensor_completeness_daily for one reporting day, one item per sensor."""
+        ...
+
+
+class Warehouse(LandingSink, ReadingRepo, QualityRepo, Protocol):
     """Both roles together. Only the composition root uses this type"""

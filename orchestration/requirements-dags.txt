@@ -1,0 +1,6 @@
+# The DAG test environment: Airflow itself, NOT our package (the DAGs only build commands).
+# Install with Airflow's constraints, as Airflow requires:
+#   uv pip install -r orchestration/requirements-dags.txt \
+#     -c https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt
+apache-airflow==3.4.1
+pytest

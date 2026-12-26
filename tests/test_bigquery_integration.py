@@ -138,3 +138,11 @@ def test_loads_once_and_builds_the_same_fact_as_duckdb() -> None:
     """
     stations = [tuple(r.values()) for r in client.query(station_sql, job_config=config).result()]
     assert stations == [(f"MpKrakCi{TAG}", True, "Unknown station (not in GIOS metadata)")]
+
+    hours_sql = f"""
+        select count(value) from `{project}.{gold}.fct_measurement_hourly`
+        where sensor_id = @sensor and date(measured_at_utc) = '2026-10-25'
+    """
+    hours = next(iter(client.query(hours_sql, job_config=config).result()))[0]
+    mine = [q for q in wh.day_quality(date(2026, 10, 25)) if q.sensor_code == CODE]
+    assert [(q.hours_with_value, q.hours_quarantined) for q in mine] == [(hours, 0)]

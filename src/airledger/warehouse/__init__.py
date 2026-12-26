@@ -1,10 +1,10 @@
 """Warehouse adapters and the one function that choose between them"""
 
 from airledger.config import Settings
-from airledger.warehouse.base import LandingSink, ReadingRepo, Warehouse
+from airledger.warehouse.base import LandingSink, QualityRepo, ReadingRepo, Warehouse
 from airledger.warehouse.duckdb_wh import DuckDBWarehouse
 
-__all__ = ["LandingSink", "ReadingRepo", "Warehouse", "build_warehouse"]
+__all__ = ["LandingSink", "QualityRepo", "ReadingRepo", "Warehouse", "build_warehouse"]
 
 
 def build_warehouse(settings: Settings) -> Warehouse:

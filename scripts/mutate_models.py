@@ -18,6 +18,7 @@ MODELS = REPO / "transform" / "models"
 FACT = MODELS / "marts" / "core" / "fct_measurement_hourly.sql"
 PM10 = MODELS / "marts" / "air_quality" / "mart_pm10_daily.sql"
 TESTS = "tests/test_model.py"
+QUALITY = MODELS / "marts" / "quality"
 
 
 @dataclass(frozen=True)
@@ -86,7 +87,34 @@ MUTANTS = [
         "    cast(f.measured_at_utc + interval '1 hour' as date) as report_date,",
         "test_pm10_day_boundaries_and_the_75_percent_rule",
     ),
+    # Phase 4: quality layer
+    Mutant(
+        "quarantined values published (fact ignores the verdict)",
+        FACT,
+        "    where quarantine_reason is null\n",
+        "    where true\n",
+        "tests/test_interval_runs.py::test_impossible_values_are_quarantined_not_published",
+    ),
+    Mutant(
+        "completeness counts rows, not values (a null hours looks complete)",
+        QUALITY / "mart_sensor_completeness_daily.sql",
+        "        count(value) as hours_with_value\n",
+        "        count(*) as hours_with_value\n",
+        "tests/test_late_data.py::test_a_late_hour_dips_completeness_then_recovers_without_paging",
+    ),
+    Mutant(
+        "completeness without a spine (a dead sensor-day disappears)",
+        QUALITY / "mart_sensor_completeness_daily.sql",
+        "from sensor_days as sd\n",
+        "from (select sensor_id, report_date from hourly) as sd\n",
+        "tests/test_late_data.py::test_a_silent_sensor_day_is_a_zero_not_a_hole",
+    ),
 ]
+
+
+def _node(test: str) -> str:
+    """A bare test name lives in test_models.py; Phase 4 mutants name their file"""
+    return test if "::" in test else TESTS + test
 
 
 def run(mutant: Mutant) -> bool:
@@ -97,7 +125,7 @@ def run(mutant: Mutant) -> bool:
     mutant.path.write_text(original.replace(mutant.old, mutant.new), encoding="utf-8")
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", "-p", "no:logging", "-x", TESTS + mutant.test],
+            [sys.executable, "-m", "pytest", "-q", "-p", "no:logging", "-x", _node(mutant.test)],
             cwd=REPO, capture_output=True, text=True, check=False,
         )  # fmt: skip
     finally:

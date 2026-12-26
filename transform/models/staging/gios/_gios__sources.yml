@@ -13,8 +13,8 @@ sources:
         config:
           loaded_at_field: fetched_at
           freshness:  # SLO: data at most 2 h behind GIOS (`dbt source freshness`)
-            warn_after: {count: 2, period: hour}
-            error_after: {count: 6, period: hour}
+            warn_after: {count: 1, period: hour}
+            error_after: {count: 2, period: hour}
         columns:
           - name: sensor_id
             data_tests: [ not_null ]

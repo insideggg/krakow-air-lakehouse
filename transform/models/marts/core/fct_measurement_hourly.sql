@@ -51,9 +51,10 @@ with new_rows as (
         source_endpoint,
         fetched_at,
         bronze_uri
-    from {{ ref('stg_gios__measurements') }}
+    from {{ ref('int_measurement_checks') }}
+    where quarantine_reason is null
     {% if is_incremental() and since is not none %}
-    where fetch_date >= '{{ since }}'
+    and fetch_date >= '{{ since }}'
     {% endif %}
 
 ),

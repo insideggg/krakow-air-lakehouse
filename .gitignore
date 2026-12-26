@@ -20,6 +20,9 @@ transform/dbt_packages/
 transform/.user.yml
 logs/
 
+# Airflow
+.venv-airflow/
+
 # Terraform
 infra/.terraform/
 *.tfstate
